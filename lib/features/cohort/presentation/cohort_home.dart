@@ -23,13 +23,15 @@ class CohortCubit extends Cubit<CohortState> {
   final SchoolRepository repo;
 
   Future<void> load() async {
-    emit(const CohortState(busy: true));
+    emit(CohortState(data: state.data, busy: true));
     try {
       await repo.command('prepareCohort', {});
       final data = await repo.query('teacherBoard', {});
       if (!isClosed) emit(CohortState(data: data));
     } catch (e) {
-      if (!isClosed) emit(CohortState(error: friendlyError(e)));
+      if (!isClosed) {
+        emit(CohortState(data: state.data, error: friendlyError(e)));
+      }
     }
   }
 
@@ -87,218 +89,334 @@ class _Home extends StatelessWidget {
           await cubit.addStudent(result);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('تمت إضافة الطالب')),
+              const SnackBar(content: Text('تمت إضافة الطالب إلى قائمتك')),
             );
           }
         } catch (e) {
           if (context.mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(friendlyError(e))));
+          }
+        }
+      }
+
+      Future<void> attendance() async {
+        try {
+          final id = await cubit.todaySession();
+          if (context.mounted) context.go('/attendance?source=$id');
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(friendlyError(e))));
           }
         }
       }
 
       final data = state.data;
-      final active = data?['activeStudents'] ?? 0;
-      final top = (data?['topThree'] as List?)?.cast<Map>() ?? const [];
-
+      final active = (data?['activeStudents'] as num?)?.toInt() ?? 0;
+      // Today cards must never exceed the actual active roster.
+      final todayPresent = active == 0
+          ? 0
+          : ((data?['todayPresent'] as num?)?.toInt() ?? 0).clamp(0, active);
+      final todayAbsent = active == 0
+          ? 0
+          : ((data?['todayAbsent'] as num?)?.toInt() ?? 0).clamp(0, active);
+      final todayExcused = active == 0
+          ? 0
+          : ((data?['todayExcused'] as num?)?.toInt() ?? 0).clamp(0, active);
+      final todayUnrecorded = active == 0
+          ? 0
+          : (active - todayPresent - todayAbsent - todayExcused).clamp(
+              0,
+              active,
+            );
+      final top = (data?['topThree'] as List? ?? []).cast<Map>();
       return RefreshIndicator(
         onRefresh: cubit.load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
-            PageHeader(
-              title: 'متابعة طلابي',
-              subtitle: 'صف ٢ ثانوي • برمجة بكالوريا • سجل مشترك',
-              trailing: IconButton(
-                tooltip: 'تحديث',
-                onPressed: state.busy ? null : cubit.load,
-                icon: const Icon(Icons.refresh),
-              ),
-            ),
-            if (state.busy && data == null) const LoadingBlock(),
-            if (state.error != null)
-              ErrorBlock(message: state.error!, onRetry: cubit.load),
-            if (data != null) ...[
-              HeroPanel(
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'عدد الطلاب الفعلي الآن',
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '$active',
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        color: accentSoft,
+                    PageHeader(
+                      title: 'متابعة طلابي',
+                      subtitle: 'الصف الثاني الثانوي • برمجة بكالوريا',
+                      trailing: IconButton(
+                        tooltip: 'تحديث المتابعة',
+                        onPressed: state.busy ? null : cubit.load,
+                        icon: const Icon(Icons.refresh),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        InfoChip(
-                          label: 'حضر اليوم ${data['todayPresent']}',
-                          icon: Icons.check_circle_outline,
-                          color: success,
+                    if (state.busy && data == null) const LoadingBlock(),
+                    if (state.error != null)
+                      ErrorBlock(message: state.error!, onRetry: cubit.load),
+                    if (data != null) ...[
+                      if (state.busy)
+                        const LinearProgressIndicator(minHeight: 2),
+                      HeroPanel(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'دفعتك الحالية',
+                                    style: TextStyle(
+                                      color: accentSoft,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  cairoToday(),
+                                  textDirection: TextDirection.ltr,
+                                  style: const TextStyle(
+                                    color: Colors.white60,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  '$active',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .displaySmall
+                                      ?.copyWith(
+                                        fontSize: 44,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.only(
+                                    right: 12,
+                                    bottom: 8,
+                                  ),
+                                  child: Text('طالب في مجموعتك'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            const Divider(height: 1),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _TodayMetric(
+                                    label: 'حضروا اليوم',
+                                    value: '$todayPresent',
+                                    color: success,
+                                  ),
+                                ),
+                                Container(height: 32, width: 1, color: border),
+                                Expanded(
+                                  child: _TodayMetric(
+                                    label: 'غابوا اليوم',
+                                    value: '$todayAbsent',
+                                    color: warning,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              active == 0
+                                  ? 'أضف طلابًا أولًا لتظهر متابعة الحضور اليوم.'
+                                  : 'من $active طالب فعلي • لم يُسجّل: $todayUnrecorded • بعذر: $todayExcused',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        InfoChip(
-                          label: 'غاب ${data['todayAbsent']}',
-                          icon: Icons.cancel_outlined,
-                          color: danger,
+                      ),
+                      const SizedBox(height: 20),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                active == 0
+                                    ? 'خطوتك الأولى'
+                                    : 'جاهز لحصة اليوم؟',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                active == 0
+                                    ? 'أضف اسم الطالب فقط. سيظهر تلقائيًا في الحضور والواجبات والامتحان.'
+                                    : 'افتح قائمة الطلاب، حدّد الغائب أو المتأخر، ثم احفظ الحضور.',
+                              ),
+                              const SizedBox(height: 18),
+                              FilledButton.icon(
+                                onPressed: state.busy
+                                    ? null
+                                    : active == 0
+                                    ? add
+                                    : attendance,
+                                icon: Icon(
+                                  active == 0
+                                      ? Icons.person_add_alt
+                                      : Icons.how_to_reg,
+                                ),
+                                label: Text(
+                                  active == 0
+                                      ? 'إضافة أول طالب'
+                                      : 'تسجيل حضور اليوم',
+                                ),
+                              ),
+                              if (active > 0)
+                                TextButton.icon(
+                                  onPressed: state.busy ? null : add,
+                                  icon: const Icon(
+                                    Icons.person_add_alt_outlined,
+                                  ),
+                                  label: const Text('إضافة طالب جديد'),
+                                ),
+                            ],
+                          ),
                         ),
-                        InfoChip(
-                          label: 'مُزالون ${data['archivedStudents']}',
-                          icon: Icons.person_off_outlined,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  InfoChip(
-                    label: 'شهر ${data['month']}',
-                    icon: Icons.calendar_month,
-                  ),
-                  InfoChip(
-                    label: 'شهر كامل: ${data['fullMonthCount']}',
-                    icon: Icons.verified,
-                    color: success,
-                  ),
-                  InfoChip(
-                    label: 'نص شهر: ${data['halfMonthCount']}',
-                    icon: Icons.timelapse,
-                    color: warning,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-              if (active == 0)
-                EmptyState(
-                  icon: Icons.person_add_alt,
-                  title: 'ابدأ بطلابك',
-                  message:
-                      'أضف اسم الطالب فقط. العدد يتحدث فورًا عند الإضافة أو الإزالة.',
-                  action: FilledButton.icon(
-                    onPressed: add,
-                    icon: const Icon(Icons.person_add_alt),
-                    label: const Text('إضافة طالب'),
-                  ),
-                )
-              else ...[
-                Text(
-                  'إجراءات اليوم',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    ActionTile(
-                      primary: true,
-                      icon: Icons.how_to_reg,
-                      label: 'حضور اليوم',
-                      onTap: () async {
-                        try {
-                          final id = await cubit.todaySession();
-                          if (context.mounted) {
-                            context.go('/attendance?source=$id');
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(friendlyError(e))),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                    ActionTile(
-                      icon: Icons.task_alt,
-                      label: 'واجبات',
-                      onTap: () => context.go('/homework'),
-                    ),
-                    ActionTile(
-                      icon: Icons.grade_outlined,
-                      label: 'درجات',
-                      onTap: () => context.go('/grades'),
-                    ),
-                    ActionTile(
-                      icon: Icons.person_add_alt,
-                      label: 'إضافة طالب',
-                      onTap: add,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 28),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'أفضل ٣ هذا الشهر',
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'متابعة سريعة',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                    ),
-                    TextButton(
-                      onPressed: () => context.go('/board'),
-                      child: const Text('الترتيب كامل'),
-                    ),
+                      const SizedBox(height: 12),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final width = constraints.maxWidth >= 700
+                              ? (constraints.maxWidth - 24) / 3
+                              : constraints.maxWidth;
+                          return Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              SizedBox(
+                                width: width,
+                                child: SectionCard(
+                                  icon: Icons.people_outline,
+                                  title: 'الطلاب',
+                                  subtitle: 'الأسماء وملف كل طالب',
+                                  onTap: () => context.go('/students'),
+                                ),
+                              ),
+                              SizedBox(
+                                width: width,
+                                child: SectionCard(
+                                  icon: Icons.task_alt,
+                                  title: 'الواجبات',
+                                  subtitle: 'من سلّم؟ ومن يحتاج متابعة؟',
+                                  onTap: () => context.go('/homework'),
+                                ),
+                              ),
+                              SizedBox(
+                                width: width,
+                                child: SectionCard(
+                                  icon: Icons.assignment_outlined,
+                                  title: 'امتحان نهاية الدفعة',
+                                  subtitle: 'الموعد والدرجات في مكان واحد',
+                                  onTap: () => context.go('/grades'),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                      Card(
+                        child: ExpansionTile(
+                          tilePadding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 4,
+                          ),
+                          title: const Text('تقارير وتفاصيل إضافية'),
+                          subtitle: const Text(
+                            'الترتيب • المتابعة الشهرية • الدفع',
+                          ),
+                          childrenPadding: const EdgeInsets.fromLTRB(
+                            16,
+                            0,
+                            16,
+                            16,
+                          ),
+                          children: [
+                            SectionCard(
+                              icon: Icons.insights_outlined,
+                              title: 'تقرير المجموعة',
+                              subtitle: 'راجع الحضور والدرجات خلال الفترة التي تختارها',
+                              onTap: () => context.go('/reports'),
+                            ),
+                            const SizedBox(height: 10),
+                            SectionCard(
+                              icon: Icons.leaderboard_outlined,
+                              title: 'الترتيب واستحقاق الدفع',
+                              subtitle: 'المتابعة الشهرية بالتفصيل',
+                              onTap: () => context.go('/board'),
+                            ),
+                            if (top.any(
+                              (row) => (row['score'] as num? ?? 0) > 0,
+                            )) ...[
+                              const SizedBox(height: 16),
+                              const Align(
+                                alignment: Alignment.centerRight,
+                                child: Text('أفضل ٣ هذا الشهر'),
+                              ),
+                              for (final row in top)
+                                RankTile(
+                                  rank: row['rank'] as int? ?? 0,
+                                  name: '${row['name']}',
+                                  subtitle:
+                                      'حضور ${row['present']}/${row['sessionCount']}',
+                                  highlight: row['rank'] == 1,
+                                  onTap: () => context.go(
+                                    '/students/${row['studentId']}',
+                                  ),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 8),
-                if (top.isEmpty)
-                  const EmptyState(
-                    icon: Icons.emoji_events_outlined,
-                    title: 'لا ترتيب بعد',
-                    message: 'سجّل حضورًا أو درجات لتظهر قائمة الأفضل.',
-                  )
-                else
-                  for (final row in top)
-                    RankTile(
-                      rank: row['rank'] as int? ?? 0,
-                      name: '${row['name']}',
-                      subtitle:
-                          '${row['payment']} • حضور ${row['present']}/${row['sessionCount']}',
-                      highlight: row['rank'] == 1,
-                      onTap: () => context.go('/students/${row['studentId']}'),
-                    ),
-                const SizedBox(height: 12),
-              SectionCard(
-                icon: Icons.people_outline,
-                title: 'كل الطلاب',
-                subtitle: 'القائمة ولوحة أداء كل طالب • $active طالب',
-                onTap: () => context.go('/students'),
               ),
-              const SizedBox(height: 10),
-              SectionCard(
-                icon: Icons.insights_outlined,
-                title: 'تقرير المجموعة',
-                subtitle: 'مؤشرات الحضور والدرجات والنقاط على الشاشة',
-                onTap: () => context.go('/reports'),
-              ),
-              const SizedBox(height: 10),
-              SectionCard(
-                icon: Icons.payments_outlined,
-                title: 'الترتيب واستحقاق الدفع',
-                subtitle: 'شهر كامل أو نص شهر حسب حضور أكثر من النصف',
-                onTap: () => context.go('/board'),
-              ),
-              ],
-            ],
+            ),
           ],
         ),
       );
     },
+  );
+}
+
+class _TodayMetric extends StatelessWidget {
+  const _TodayMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+  final String label, value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text(
+        value,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(color: color),
+      ),
+      const SizedBox(height: 4),
+      Text(label, style: const TextStyle(fontSize: 12)),
+    ],
   );
 }

@@ -147,7 +147,10 @@ class SchoolEngine {
       case 'prepareCohort':
         return prepareCohort();
       case 'startNewCohort':
-        _require(data['confirmation']=='حذف الدفعة','اكتب حذف الدفعة لتأكيد بدء دفعة جديدة');
+        _require(
+          data['confirmation'] == 'حذف الدفعة',
+          'اكتب حذف الدفعة لتأكيد بدء دفعة جديدة',
+        );
         _db.clear();
         return prepareCohort();
       case 'saveRecord':
@@ -205,42 +208,88 @@ class SchoolEngine {
   }
 
   /// Compatibility context only: the teacher manages one roster, not academic setup.
-  Map<String,dynamic> prepareCohort() {
-    final settings=read('settings','general')??{};
-    var year=read('academicYears','${settings['currentYearId']}');
-    String? yearId=year!=null&&year['status']!='archived'?settings['currentYearId'] as String?:null;
-    yearId ??= _rows('academicYears').where((r)=>r['status']!='archived').firstOrNull?['id'] as String?;
-    yearId ??= saveRecord('academicYears',null,{'name':'دفعة الصف الثاني الثانوي','startDate':'2000-01-01','endDate':'2100-12-31'})['id'] as String;
-    var groupId=settings['currentGroupId'] as String?;
-    final group=groupId==null?null:read('groups',groupId);
-    if(group==null||group['academicYearId']!=yearId||group['status']=='archived') {
-      groupId=_rows('groups').where((g)=>g['academicYearId']==yearId&&g['status']!='archived').firstOrNull?['id'] as String?;
+  Map<String, dynamic> prepareCohort() {
+    final settings = read('settings', 'general') ?? {};
+    var year = read('academicYears', '${settings['currentYearId']}');
+    String? yearId = year != null && year['status'] != 'archived'
+        ? settings['currentYearId'] as String?
+        : null;
+    yearId ??=
+        _rows('academicYears')
+                .where((r) => r['status'] != 'archived')
+                .firstOrNull?['id']
+            as String?;
+    yearId ??=
+        saveRecord('academicYears', null, {
+              'name': 'دفعة الصف الثاني الثانوي',
+              'startDate': '2000-01-01',
+              'endDate': '2100-12-31',
+            })['id']
+            as String;
+    var groupId = settings['currentGroupId'] as String?;
+    final group = groupId == null ? null : read('groups', groupId);
+    if (group == null ||
+        group['academicYearId'] != yearId ||
+        group['status'] == 'archived') {
+      groupId =
+          _rows('groups')
+                  .where(
+                    (g) =>
+                        g['academicYearId'] == yearId &&
+                        g['status'] != 'archived',
+                  )
+                  .firstOrNull?['id']
+              as String?;
     }
-    groupId ??=saveRecord('groups',null,{'name':'مجموعتي • برمجة بكالوريا','academicYearId':yearId,'schedule':'مواعيد الحصص'})['id'] as String;
-    _put('settings','general',{...settings,'currentYearId':yearId,'currentGroupId':groupId,'simpleCohort':true});
-    for(final student in _rows('students').where((s)=>s['status']!='archived')) {
-      final id=_hash([student['id'],yearId,groupId]);
-      if(read('enrollments',id)==null) saveRecord('enrollments',null,{'studentId':student['id'],'academicYearId':yearId,'groupId':groupId});
+    groupId ??=
+        saveRecord('groups', null, {
+              'name': 'مجموعتي • برمجة بكالوريا',
+              'academicYearId': yearId,
+              'schedule': 'مواعيد الحصص',
+            })['id']
+            as String;
+    _put('settings', 'general', {
+      ...settings,
+      'currentYearId': yearId,
+      'currentGroupId': groupId,
+      'simpleCohort': true,
+    });
+    for (final student in _rows(
+      'students',
+    ).where((s) => s['status'] != 'archived')) {
+      final id = _hash([student['id'], yearId, groupId]);
+      if (read('enrollments', id) == null) {
+        saveRecord('enrollments', null, {
+          'studentId': student['id'],
+          'academicYearId': yearId,
+          'groupId': groupId,
+        });
+      }
     }
-    return {'year':yearId,'group':groupId};
+    return {'year': yearId, 'group': groupId};
   }
 
-  Map<String,dynamic> cohortDefaults(String collection,Map<String,dynamic> input) {
-    final result=Map<String,dynamic>.from(input);
-    final settings=read('settings','general')??{};
-    if(settings['simpleCohort']!=true)return result;
-    if(['sessions','exams','homework'].contains(collection)) {
-      result['academicYearId']??=settings['currentYearId'];
-      result['groupId']??=settings['currentGroupId'];
+  Map<String, dynamic> cohortDefaults(
+    String collection,
+    Map<String, dynamic> input,
+  ) {
+    final result = Map<String, dynamic>.from(input);
+    final settings = read('settings', 'general') ?? {};
+    if (settings['simpleCohort'] != true) return result;
+    if (['sessions', 'exams', 'homework'].contains(collection)) {
+      result['academicYearId'] ??= settings['currentYearId'];
+      result['groupId'] ??= settings['currentGroupId'];
     }
-    if(collection=='students') {
-      if('${result['code']??''}'.trim().isEmpty){
-        var code=1;
-        final codes=_rows('students').map((s)=>s['code']).toSet();
-        while(codes.contains('S$code')) { code++; }
-        result['code']='S$code';
+    if (collection == 'students') {
+      if ('${result['code'] ?? ''}'.trim().isEmpty) {
+        var code = 1;
+        final codes = _rows('students').map((s) => s['code']).toSet();
+        while (codes.contains('S$code')) {
+          code++;
+        }
+        result['code'] = 'S$code';
       }
-      result['enrollmentDate']??=cairoToday();
+      result['enrollmentDate'] ??= cairoToday();
     }
     return result;
   }
@@ -309,6 +358,20 @@ class SchoolEngine {
       'updatedAt': _now(),
     };
     _put(collection, targetId, stored);
+    if (collection == 'students' &&
+        previous != null &&
+        previous['status'] != stored['status']) {
+      // Keep membership in sync so home/attendance never count removed students.
+      for (final enrollment in _rows('enrollments').where(
+        (row) => row['studentId'] == targetId,
+      )) {
+        _put('enrollments', enrollment['id'] as String, {
+          ...enrollment,
+          'status': stored['status'],
+          'updatedAt': _now(),
+        });
+      }
+    }
     _audit('saveRecord', {
       'collection': collection,
       'entityId': targetId,
@@ -368,7 +431,6 @@ class SchoolEngine {
           .where((r) => ids.contains(r['studentId']))
           .toList(),
     };
-    final allAttendance = [...data['attendanceRecords']!];
     final monthKeys = reportMonths(from, to);
     bool inRange(Map<String, dynamic> row) {
       final raw = '${row['date'] ?? row['createdAt'] ?? ''}';
@@ -547,19 +609,17 @@ class SchoolEngine {
       'todaySessions': data['sessions']!
           .where((row) => row['date'] == today && row['status'] == 'active')
           .length,
-      'todayPresent': allAttendance
-          .where(
-            (row) =>
-                row['date'] == today &&
-                (row['status'] == 'present' || row['status'] == 'late'),
-          )
-          .length,
-      'todayAbsent': allAttendance
-          .where((row) => row['date'] == today && row['status'] == 'absent')
-          .length,
+      ..._todayStudentCounts(
+        year,
+        selectedGroup,
+        rosterIds: students
+            .where((row) => _isActiveStatus(row['status']))
+            .map((row) => row['id'])
+            .toSet(),
+      ),
       'totalStudents': students.length,
       'activeStudents': students
-          .where((row) => row['status'] == 'active')
+          .where((row) => _isActiveStatus(row['status']))
           .length,
       'attendance': _attendanceRate(data['attendanceRecords']!),
       'earned': studentRows.fold<num>(
@@ -710,6 +770,106 @@ class SchoolEngine {
   }
 
   /// Month window: day 1 → day 1 next month. Full-month payment if attendance > 50%.
+  // Today's cards count only the provided active roster (same list as activeStudents).
+  // For multiple sessions, each student's latest valid session determines status.
+  bool _isActiveStatus(dynamic status) => status != 'archived';
+
+  Set<dynamic> _activeRosterIds(String year, String? group) {
+    final memberIds = _rows('enrollments')
+        .where(
+          (r) =>
+              r['academicYearId'] == year &&
+              (group == null || r['groupId'] == group) &&
+              _isActiveStatus(r['status']),
+        )
+        .map((r) => r['studentId'])
+        .toSet();
+    return _rows('students')
+        .where((r) => _isActiveStatus(r['status']) && memberIds.contains(r['id']))
+        .map((r) => r['id'])
+        .toSet();
+  }
+
+  Map<String, int> _todayStudentCounts(
+    String year,
+    String? group, {
+    Set<dynamic>? rosterIds,
+  }) {
+    final today = cairoToday();
+    final activeIds = rosterIds ?? _activeRosterIds(year, group);
+    if (activeIds.isEmpty) {
+      return {
+        'todayPresent': 0,
+        'todayAbsent': 0,
+        'todayExcused': 0,
+        'todayUnrecorded': 0,
+      };
+    }
+    final memberships = _rows('enrollments')
+        .where(
+          (r) =>
+              r['academicYearId'] == year &&
+              (group == null || r['groupId'] == group) &&
+              _isActiveStatus(r['status']) &&
+              activeIds.contains(r['studentId']),
+        )
+        .toList();
+    final sessions = {
+      for (final r in _rows('sessions').where(
+        (r) =>
+            r['academicYearId'] == year &&
+            (group == null || r['groupId'] == group) &&
+            _isActiveStatus(r['status']) &&
+            r['date'] == today,
+      ))
+        r['id']: r,
+    };
+    final rows = _rows('attendanceRecords')
+        .where(
+          (r) =>
+              r['academicYearId'] == year &&
+              r['date'] == today &&
+              activeIds.contains(r['studentId']) &&
+              sessions.containsKey(r['sourceId']) &&
+              r['groupId'] == sessions[r['sourceId']]!['groupId'] &&
+              memberships.any(
+                (m) =>
+                    m['studentId'] == r['studentId'] &&
+                    m['groupId'] == r['groupId'],
+              ) &&
+              const [
+                'present',
+                'late',
+                'absent',
+                'excused',
+              ].contains(r['status']),
+        )
+        .toList();
+    rows.sort((a, b) {
+      final byTime = '${sessions[a['sourceId']]!['startTime']}'.compareTo(
+        '${sessions[b['sourceId']]!['startTime']}',
+      );
+      if (byTime != 0) return byTime;
+      final byUpdate = '${a['updatedAt'] ?? a['createdAt'] ?? ''}'.compareTo(
+        '${b['updatedAt'] ?? b['createdAt'] ?? ''}',
+      );
+      return byUpdate != 0 ? byUpdate : '${a['id']}'.compareTo('${b['id']}');
+    });
+    final latest = <dynamic, dynamic>{
+      for (final row in rows) row['studentId']: row['status'],
+    };
+    // Never count attendance for students outside the current roster.
+    latest.removeWhere((id, _) => !activeIds.contains(id));
+    return {
+      'todayPresent': latest.values
+          .where((v) => v == 'present' || v == 'late')
+          .length,
+      'todayAbsent': latest.values.where((v) => v == 'absent').length,
+      'todayExcused': latest.values.where((v) => v == 'excused').length,
+      'todayUnrecorded': activeIds.length - latest.length,
+    };
+  }
+
   Map<String, dynamic> _teacherBoard(Map<String, dynamic> data) {
     final settings = read('settings', 'general') ?? {};
     final year = settings['currentYearId'] as String?;
@@ -725,11 +885,13 @@ class SchoolEngine {
     final next = DateTime(int.parse(parts[0]), int.parse(parts[1]) + 1, 1);
     final until =
         '${next.year.toString().padLeft(4, '0')}-${next.month.toString().padLeft(2, '0')}-01';
+    final yearId = year!;
+    final groupId = group!;
     final sessions = _rows('sessions')
         .where(
           (row) =>
-              row['academicYearId'] == year &&
-              row['groupId'] == group &&
+              row['academicYearId'] == yearId &&
+              row['groupId'] == groupId &&
               row['status'] != 'archived' &&
               '${row['date']}'.compareTo(from) >= 0 &&
               '${row['date']}'.compareTo(until) < 0,
@@ -737,35 +899,35 @@ class SchoolEngine {
         .toList();
     final sessionIds = sessions.map((row) => row['id']).toSet();
     final sessionCount = sessions.length;
-    final studentIds = _rows('enrollments')
+    final rosterIds = _activeRosterIds(yearId, groupId);
+    final enrolledIds = _rows('enrollments')
         .where(
           (row) =>
-              row['academicYearId'] == year &&
-              row['groupId'] == group &&
-              row['status'] != 'archived',
+              row['academicYearId'] == yearId && row['groupId'] == groupId,
         )
         .map((row) => row['studentId'])
         .toSet();
-    final students = _rows('students')
-        .where((row) => studentIds.contains(row['id']))
+    final students = _rows(
+      'students',
+    ).where((row) => enrolledIds.contains(row['id'])).toList();
+    final active = students
+        .where((row) => rosterIds.contains(row['id']))
         .toList();
-    final active = students.where((row) => row['status'] == 'active').toList();
     final attendance = _rows('attendanceRecords').where(
       (row) =>
-          row['academicYearId'] == year &&
-          (sessionIds.contains(row['sourceId']) ||
-              ('${row['date']}'.compareTo(from) >= 0 &&
-                  '${row['date']}'.compareTo(until) < 0)),
+          row['academicYearId'] == yearId &&
+          row['groupId'] == groupId &&
+          sessionIds.contains(row['sourceId']),
     );
     final homework = _rows('homeworkSubmissions').where(
       (row) =>
-          row['academicYearId'] == year &&
+          row['academicYearId'] == yearId &&
           '${row['date'] ?? row['createdAt'] ?? ''}'.compareTo(from) >= 0 &&
           '${row['date'] ?? row['createdAt'] ?? ''}'.compareTo(until) < 0,
     );
     final exams = _rows('examResults').where(
       (row) =>
-          row['academicYearId'] == year &&
+          row['academicYearId'] == yearId &&
           row['score'] != null &&
           '${row['date'] ?? ''}'.compareTo(from) >= 0 &&
           '${row['date'] ?? ''}'.compareTo(until) < 0,
@@ -774,9 +936,7 @@ class SchoolEngine {
       final id = student['id'];
       final att = attendance.where((row) => row['studentId'] == id).toList();
       final present = att
-          .where(
-            (row) => row['status'] == 'present' || row['status'] == 'late',
-          )
+          .where((row) => row['status'] == 'present' || row['status'] == 'late')
           .length;
       final absent = att.where((row) => row['status'] == 'absent').length;
       final hw = homework.where((row) => row['studentId'] == id).toList();
@@ -799,10 +959,7 @@ class SchoolEngine {
       final payment = sessionCount == 0
           ? 'لا حصص بعد'
           : (rate! > 0.5 ? 'شهر كامل' : 'نص شهر');
-      final score =
-          present * 3 +
-          submitted +
-          ((examAverage ?? 0) / 10);
+      final score = present * 3 + submitted + ((examAverage ?? 0) / 10);
       return {
         'studentId': id,
         'name': student['name'],
@@ -827,7 +984,6 @@ class SchoolEngine {
     final ranked = [
       for (var i = 0; i < rows.length; i++) {...rows[i], 'rank': i + 1},
     ];
-    final allAttendance = _rows('attendanceRecords');
     return {
       'month': month,
       'from': from,
@@ -839,16 +995,7 @@ class SchoolEngine {
       'archivedStudents': students
           .where((row) => row['status'] == 'archived')
           .length,
-      'todayPresent': allAttendance
-          .where(
-            (row) =>
-                row['date'] == today &&
-                (row['status'] == 'present' || row['status'] == 'late'),
-          )
-          .length,
-      'todayAbsent': allAttendance
-          .where((row) => row['date'] == today && row['status'] == 'absent')
-          .length,
+      ..._todayStudentCounts(yearId, groupId, rosterIds: rosterIds),
       'fullMonthCount': ranked.where((row) => row['fullMonth'] == true).length,
       'halfMonthCount': ranked
           .where((row) => row['payment'] == 'نص شهر')
@@ -882,6 +1029,17 @@ class SchoolEngine {
         if (row is! Map || row['id'] is! String) continue;
         final copy = Map<String, dynamic>.from(row);
         final id = copy.remove('id') as String;
+        // Missing status from older data must not break roster counts.
+        if (!copy.containsKey('status') &&
+            const {
+              'students',
+              'enrollments',
+              'sessions',
+              'groups',
+              'academicYears',
+            }.contains('${entry.key}')) {
+          copy['status'] = 'active';
+        }
         _put('${entry.key}', id, copy);
       }
     }
@@ -1305,6 +1463,22 @@ class SchoolEngine {
       total > 0 && total <= 400,
       'الاستعادة المباشرة تدعم ٤٠٠ سجل. للنسخ الأكبر استخدم الاستعادة الإدارية الموثقة.',
     );
+    // An automatically prepared empty roster is still empty for restore purposes.
+    final scaffoldOnly =
+        read('settings', 'general')?['simpleCohort'] == true &&
+        _rows('academicYears').length <= 1 &&
+        _rows('groups').length <= 1 &&
+        backupCollections
+            .where(
+              (name) => ![
+                'academicYears',
+                'groups',
+                'settings',
+                'activities',
+              ].contains(name),
+            )
+            .every((name) => _rows(name).isEmpty);
+    if (scaffoldOnly) _db.clear();
     for (final name in backupCollections) {
       _require(
         (_db[name] ?? {}).isEmpty,
