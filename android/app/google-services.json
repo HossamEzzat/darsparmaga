@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "808053563405",
+    "project_id": "dars-59a1a",
+    "storage_bucket": "dars-59a1a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:808053563405:android:b04116f2c73b4123197544",
+        "android_client_info": {
+          "package_name": "com.example.darsparmaga"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCtgKCbqzbU9jb3o-j7w1uLSbxElAZALUo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

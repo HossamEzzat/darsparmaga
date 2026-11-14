@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/domain/catalog.dart';
+import '../../../core/domain/record.dart';
+import '../../../core/domain/validation.dart';
+import '../../../core/widgets/reference_field.dart';
+
+class RecordEditor extends StatefulWidget {
+  const RecordEditor({super.key, required this.module, this.record});
+  final ModuleSpec module;
+  final SchoolRecord? record;
+  @override
+  State<RecordEditor> createState() => _RecordEditorState();
+}
+
+class _RecordEditorState extends State<RecordEditor> {
+  final form = GlobalKey<FormState>();
+  late final Map<String, TextEditingController> controllers;
+  late final Map<String, dynamic> data;
+  @override
+  void initState() {
+    super.initState();
+    data = {...?widget.record?.data};
+    controllers = {
+      for (final f in widget.module.fields)
+        if (f.kind != 'reference')
+          f.key: TextEditingController(text: data[f.key]?.toString() ?? ''),
+    };
+  }
+
+  Future<void> pickValue(FieldSpec field) async {
+    final controller = controllers[field.key]!;
+    if (field.kind == 'date') {
+      final date = await showDatePicker(
+        context: context,
+        initialDate: DateTime.tryParse(controller.text) ?? DateTime.now(),
+        firstDate: DateTime(2000),
+        lastDate: DateTime(2100),
+      );
+      if (date != null) {
+        controller.text = date.toIso8601String().substring(0, 10);
+      }
+      return;
+    }
+    final parts = controller.text.split(':');
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: parts.length == 2 ? int.tryParse(parts[0]) ?? 9 : 9,
+        minute: parts.length == 2 ? int.tryParse(parts[1]) ?? 0 : 0,
+      ),
+    );
+    if (time != null) {
+      controller.text =
+          '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    }
+  }
+
+  String? validateSpec(FieldSpec field, String value) {
+    final error = validateField(
+      value,
+      required: field.required,
+      kind: field.kind,
+    );
+    if (error != null) return error;
+    if (field.key == 'cost') {
+      final number = num.tryParse(value);
+      if (number == null || number != number.roundToDouble() || number <= 0) {
+        return 'أدخل عددًا صحيحًا أكبر من صفر';
+      }
+    }
+    if (field.key == 'maxScore') {
+      final number = num.tryParse(value);
+      if (number == null || number <= 0) return 'أدخل درجة أكبر من صفر';
+    }
+    return null;
+  }
+
+  @override
+  void dispose() {
+    for (final c in controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(
+      '${widget.record == null ? 'إضافة' : 'تعديل'} ${widget.module.singular}',
+    ),
+    content: SizedBox(
+      width: 520,
+      child: SingleChildScrollView(
+        child: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final field in widget.module.fields)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: field.kind == 'reference'
+                      ? ReferenceField(
+                          collection: field.source!,
+                          required: field.required,
+                          label: field.label,
+                          value: data[field.key] as String?,
+                          onChanged: (v) => setState(() {
+                            data[field.key] = v;
+                            if (field.key == 'academicYearId') {
+                              data.remove('groupId');
+                              data.remove('termId');
+                            }
+                          }),
+                          year:
+                              (field.source == 'groups' ||
+                                  field.source == 'terms')
+                              ? data['academicYearId'] as String?
+                              : null,
+                        )
+                      : TextFormField(
+                          controller: controllers[field.key],
+                          decoration: InputDecoration(
+                            labelText: field.label,
+                            suffixIcon: field.kind == 'date'
+                                ? const Icon(Icons.calendar_today_outlined)
+                                : null,
+                          ),
+                          keyboardType: field.kind == 'number'
+                              ? TextInputType.number
+                              : TextInputType.text,
+                          readOnly:
+                              field.kind == 'date' || field.kind == 'time',
+                          onTap: field.kind == 'date' || field.kind == 'time'
+                              ? () => pickValue(field)
+                              : null,
+                          validator: (v) => validateSpec(field, v ?? ''),
+                        ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('إلغاء'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (!form.currentState!.validate()) return;
+          for (final f in widget.module.fields) {
+            if (f.kind != 'reference') {
+              data[f.key] = f.kind == 'number'
+                  ? num.parse(controllers[f.key]!.text)
+                  : controllers[f.key]!.text.trim();
+            }
+          }
+          Navigator.pop(context, data);
+        },
+        child: const Text('حفظ'),
+      ),
+    ],
+  );
+}

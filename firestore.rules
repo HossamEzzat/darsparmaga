@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function owner() {
+   return request.auth != null && (!exists(/databases/$(database)/documents/private/maintenance) || get(/databases/$(database)/documents/private/maintenance).data.active != true) && request.auth.uid == get(/databases/$(database)/documents/private/owner).data.uid;
+  }
+  match /{collection}/{document} {
+   allow read: if owner() && collection in ['academicYears','terms','groups','students','enrollments','sessions','attendanceRecords','exams','examResults','homework','homeworkSubmissions','pointTransactions','pointBalances','badges','studentBadges','rewards','rewardRedemptions','activities','notifications','settings'];
+   allow write: if false;
+  }
+ }
+}
