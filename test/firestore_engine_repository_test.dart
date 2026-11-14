@@ -28,10 +28,13 @@ void main() {
     final backup = engine.exportBackup();
     final clone = SchoolEngine()..loadState(backup);
     expect(clone.read('students', 's1')?['name'], 'طالب');
-    final balances =
-        ((backup['data'] as Map)['pointBalances'] as List).cast<Map>();
+    final balances = ((backup['data'] as Map)['pointBalances'] as List)
+        .cast<Map>();
     expect(balances.single['balance'], 5);
-    expect(clone.read('pointBalances', balances.single['id'] as String)?['balance'], 5);
+    expect(
+      clone.read('pointBalances', balances.single['id'] as String)?['balance'],
+      5,
+    );
 
     final encoded = jsonEncode(backup);
     final again = SchoolEngine()

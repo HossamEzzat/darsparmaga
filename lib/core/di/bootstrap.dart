@@ -32,10 +32,7 @@ Future<void> configureDependencies() async {
   );
   final cloud = FirestoreEngineRepository(db);
   di.registerSingleton<AuthRepository>(
-    FirebaseAuthRepository(
-      auth,
-      const String.fromEnvironment('OWNER_UID'),
-    ),
+    FirebaseAuthRepository(auth, const String.fromEnvironment('OWNER_UID')),
   );
   di.registerSingleton<SchoolRepository>(cloud);
   if (auth.currentUser != null) {

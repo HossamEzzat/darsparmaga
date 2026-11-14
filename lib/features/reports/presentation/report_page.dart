@@ -43,7 +43,7 @@ class _ReportBodyState extends State<_ReportBody> {
 
   Future<void> prime() async {
     try {
-      await GetIt.I<SchoolRepository>().command('prepareCohort',{});
+      await GetIt.I<SchoolRepository>().command('prepareCohort', {});
       final settings = await GetIt.I<SchoolRepository>().get(
         'settings',
         'general',

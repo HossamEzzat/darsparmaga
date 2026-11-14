@@ -335,59 +335,42 @@ class _Home extends StatelessWidget {
                         },
                       ),
                       const SizedBox(height: 24),
-                      Card(
-                        child: ExpansionTile(
-                          tilePadding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 4,
-                          ),
-                          title: const Text('تقارير وتفاصيل إضافية'),
-                          subtitle: const Text(
-                            'الترتيب • المتابعة الشهرية • الدفع',
-                          ),
-                          childrenPadding: const EdgeInsets.fromLTRB(
-                            16,
-                            0,
-                            16,
-                            16,
-                          ),
-                          children: [
-                            SectionCard(
-                              icon: Icons.insights_outlined,
-                              title: 'تقرير المجموعة',
-                              subtitle: 'راجع الحضور والدرجات خلال الفترة التي تختارها',
-                              onTap: () => context.go('/reports'),
-                            ),
-                            const SizedBox(height: 10),
-                            SectionCard(
-                              icon: Icons.leaderboard_outlined,
-                              title: 'الترتيب واستحقاق الدفع',
-                              subtitle: 'المتابعة الشهرية بالتفصيل',
-                              onTap: () => context.go('/board'),
-                            ),
-                            if (top.any(
-                              (row) => (row['score'] as num? ?? 0) > 0,
-                            )) ...[
-                              const SizedBox(height: 16),
-                              const Align(
-                                alignment: Alignment.centerRight,
-                                child: Text('أفضل ٣ هذا الشهر'),
-                              ),
-                              for (final row in top)
-                                RankTile(
-                                  rank: row['rank'] as int? ?? 0,
-                                  name: '${row['name']}',
-                                  subtitle:
-                                      'حضور ${row['present']}/${row['sessionCount']}',
-                                  highlight: row['rank'] == 1,
-                                  onTap: () => context.go(
-                                    '/students/${row['studentId']}',
-                                  ),
-                                ),
-                            ],
-                          ],
-                        ),
+                      Text(
+                        'المزيد',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
+                      const SizedBox(height: 12),
+                      SectionCard(
+                        icon: Icons.insights_outlined,
+                        title: 'تقرير المجموعة',
+                        subtitle: 'الحضور والدرجات خلال الفترة',
+                        onTap: () => context.go('/reports'),
+                      ),
+                      const SizedBox(height: 10),
+                      SectionCard(
+                        icon: Icons.leaderboard_outlined,
+                        title: 'الترتيب والدفع',
+                        subtitle: 'استحقاق الشهر وأفضل الطلاب',
+                        onTap: () => context.go('/board'),
+                      ),
+                      if (top.any((row) => (row['score'] as num? ?? 0) > 0)) ...[
+                        const SizedBox(height: 20),
+                        Text(
+                          'أفضل ٣ هذا الشهر',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        for (final row in top)
+                          RankTile(
+                            rank: row['rank'] as int? ?? 0,
+                            name: '${row['name']}',
+                            subtitle:
+                                'حضور ${row['present']}/${row['sessionCount']}',
+                            highlight: row['rank'] == 1,
+                            onTap: () =>
+                                context.go('/students/${row['studentId']}'),
+                          ),
+                      ],
                     ],
                   ],
                 ),

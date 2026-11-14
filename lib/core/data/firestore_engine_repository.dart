@@ -72,8 +72,7 @@ class FirestoreEngineRepository implements SchoolRepository {
         final newRow = next[id];
         if (newRow == null) {
           ops.add((batch) => batch.delete(db.collection(collection).doc(id)));
-        } else if (oldRow == null ||
-            jsonEncode(oldRow) != jsonEncode(newRow)) {
+        } else if (oldRow == null || jsonEncode(oldRow) != jsonEncode(newRow)) {
           final payload = Map<String, dynamic>.from(newRow);
           ops.add(
             (batch) => batch.set(db.collection(collection).doc(id), payload),

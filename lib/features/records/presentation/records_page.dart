@@ -12,26 +12,36 @@ import 'record_editor.dart';
 import 'records_cubit.dart';
 
 class RecordsPage extends StatelessWidget {
-  const RecordsPage({super.key, required this.collection});
+  const RecordsPage({
+    super.key,
+    required this.collection,
+    this.allowCreate = true,
+  });
   final String collection;
+  final bool allowCreate;
   @override
   Widget build(BuildContext context) => BlocProvider(
     key: ValueKey(collection),
     create: (_) =>
         RecordsCubit(GetIt.I<SchoolRepository>(), collection)..load(),
-    child: _RecordsBody(module: moduleFor(collection)),
+    child: _RecordsBody(
+      module: moduleFor(collection),
+      allowCreate: allowCreate,
+    ),
   );
 }
 
 class _RecordsBody extends StatefulWidget {
-  const _RecordsBody({required this.module});
+  const _RecordsBody({required this.module, required this.allowCreate});
   final ModuleSpec module;
+  final bool allowCreate;
   @override
   State<_RecordsBody> createState() => _RecordsBodyState();
 }
 
 class _RecordsBodyState extends State<_RecordsBody> {
-  late String status = students ? 'active' : 'all';
+  String status = 'active';
+  bool saving = false;
   String query = '';
   bool descending = false;
   bool get students => widget.module.collection == 'students';
@@ -42,29 +52,59 @@ class _RecordsBodyState extends State<_RecordsBody> {
       builder: (_) => RecordEditor(module: widget.module, record: record),
     );
     if (data != null && mounted) {
-      await context.read<RecordsCubit>().save(record?.id, data);
+      setState(() => saving = true);
+      final ok = await context.read<RecordsCubit>().save(record?.id, data);
+      if (!mounted) return;
+      setState(() => saving = false);
+      if (ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(record == null ? 'تمت الإضافة' : 'تم حفظ التعديلات'),
+          ),
+        );
+      }
     }
   }
 
-  Future<void> toggleStudent(
-    BuildContext context,
-    RecordsCubit cubit,
-    SchoolRecord record,
-  ) async {
+  Future<void> toggleRecord(RecordsCubit cubit, SchoolRecord record) async {
     final removing = !record.archived;
     final ok = await confirm(
       context,
       removing
-          ? 'إزالة «${record.title}» من المجموعة؟\nسيُحتفظ بسجله ويمكن استعادته لاحقًا.'
-          : 'استعادة «${record.title}» إلى المجموعة؟',
+          ? 'إزالة «${record.title}» من القائمة؟\nسيُحتفظ بسجله ويمكن استعادته من قائمة المُزالين.'
+          : 'استعادة «${record.title}» إلى القائمة؟',
       confirmLabel: removing ? 'إزالة' : 'استعادة',
       destructive: removing,
     );
-    if (!ok || !context.mounted) return;
-    await cubit.save(record.id, {
+    if (!ok || !mounted) return;
+    if (!removing &&
+        widget.module.collection == 'exams' &&
+        cubit.state.records.any((r) => !r.archived && r.id != record.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يوجد امتحان حالي. أزله أولًا قبل استعادة امتحان آخر.'),
+        ),
+      );
+      return;
+    }
+    setState(() => saving = true);
+    final saved = await cubit.save(record.id, {
       ...record.data,
       'status': removing ? 'archived' : 'active',
     });
+    if (!mounted) return;
+    setState(() => saving = false);
+    if (saved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            removing
+                ? 'تمت الإزالة • يمكنك الاستعادة من المُزالين'
+                : 'تمت الاستعادة',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -97,13 +137,15 @@ class _RecordsBodyState extends State<_RecordsBody> {
           PageHeader(
             title: widget.module.label,
             subtitle: students
-                ? 'أضف بالاسم فقط • أزل بضغطة واحدةحد من القائمة'
-                : 'سجلات منظّمة لمتابعة أفضل',
-            trailing: FilledButton.icon(
-              onPressed: () => edit(),
-              icon: const Icon(Icons.add),
-              label: Text('إضافة ${widget.module.singular}'),
-            ),
+                ? 'أضف بالاسم فقط، وعدّل أو أزل من بطاقة الطالب'
+                : 'إضافة وتعديل وإزالة • يمكنك استعادة المُزالين',
+            trailing: widget.allowCreate
+                ? FilledButton.icon(
+                    onPressed: saving ? null : () => edit(),
+                    icon: const Icon(Icons.add),
+                    label: Text('إضافة ${widget.module.singular}'),
+                  )
+                : null,
           ),
           Wrap(
             spacing: 12,
@@ -129,12 +171,9 @@ class _RecordsBodyState extends State<_RecordsBody> {
                   ),
                   DropdownMenuItem(
                     value: 'active',
-                    child: Text(students ? 'في المجموعة' : 'نشط'),
+                    child: Text(students ? 'في المجموعة' : 'الحالية'),
                   ),
-                  DropdownMenuItem(
-                    value: 'archived',
-                    child: Text(students ? 'مُزالون' : 'مؤرشف'),
-                  ),
+                  DropdownMenuItem(value: 'archived', child: Text('المُزالون')),
                 ],
                 onChanged: (v) => setState(() => status = v!),
               ),
@@ -154,122 +193,75 @@ class _RecordsBodyState extends State<_RecordsBody> {
           if (state.loading) const LoadingBlock(),
           if (records.isEmpty && !state.loading)
             EmptyState(
-              icon: students ? Icons.people_outline : Icons.folder_open_outlined,
+              icon: students
+                  ? Icons.people_outline
+                  : Icons.folder_open_outlined,
               title: students ? 'لا طلاب في هذه القائمة' : 'لا توجد سجلات',
               message: students
                   ? 'أضف طالبًا بالاسم فقط، أو غيّر التصفية لعرض المُزالين.'
                   : 'ابدأ بإضافة سجل أو غيّر البحث والتصفية.',
-              action: FilledButton.icon(
-                onPressed: () => edit(),
-                icon: const Icon(Icons.add),
-                label: Text('إضافة ${widget.module.singular}'),
-              ),
+              action: widget.allowCreate
+                  ? FilledButton.icon(
+                      onPressed: saving ? null : () => edit(),
+                      icon: const Icon(Icons.add),
+                      label: Text('إضافة ${widget.module.singular}'),
+                    )
+                  : null,
             ),
           for (final r in records)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 10,
-                  ),
-                  leading: CircleAvatar(
-                    child: Icon(
-                      widget.module.collection == 'students'
-                          ? (r.archived
-                                ? Icons.person_off_outlined
-                                : Icons.person_outline)
-                          : (r.archived
-                                ? Icons.archive_outlined
-                                : Icons.description_outlined),
-                    ),
-                  ),
-                  title: Text(r.title.isEmpty ? r.text('studentId') : r.title),
-                  subtitle: Text(
-                    [
-                      r.text('code'),
-                      r.text('date'),
-                      r.text('schedule'),
-                      if (r.archived)
-                        widget.module.collection == 'students'
-                            ? 'مُزال من المجموعة'
-                            : 'مؤرشف',
-                    ].where((s) => s.isNotEmpty).join(' • '),
-                  ),
-                  onTap: widget.module.collection == 'students'
-                      ? () => context.go('/students/${r.id}')
-                      : () => edit(r),
-                  trailing: widget.module.collection == 'students'
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'تعديل الاسم',
-                              onPressed: () => edit(r),
-                              icon: const Icon(Icons.edit_outlined),
-                            ),
-                            IconButton(
-                              tooltip: r.archived
-                                  ? 'استعادة الطالب'
-                                  : 'إزالة الطالب',
-                              onPressed: () => toggleStudent(context, cubit, r),
-                              icon: Icon(
-                                r.archived
-                                    ? Icons.person_add_alt
-                                    : Icons.person_remove_outlined,
-                                color: r.archived
-                                    ? null
-                                    : Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ],
-                        )
-                      : PopupMenuButton<String>(
-                          onSelected: (action) async {
-                            if (action == 'edit') {
-                              edit(r);
-                              return;
-                            }
-                            if (action == 'activate') {
-                              await perform(
-                                context,
-                                () => GetIt.I<SchoolRepository>().command(
-                                  'activateYear',
-                                  {'id': r.id},
-                                ),
-                              );
-                              return;
-                            }
-                            if (await confirm(
-                                  context,
-                                  r.archived
-                                      ? 'استعادة هذا السجل؟'
-                                      : 'أرشفة هذا السجل مع الاحتفاظ بتاريخه؟',
-                                ) &&
-                                context.mounted) {
-                              await cubit.save(r.id, {
-                                ...r.data,
-                                'status': r.archived ? 'active' : 'archived',
-                              });
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            const PopupMenuItem(
-                              value: 'edit',
-                              child: Text('تعديل'),
-                            ),
-                            PopupMenuItem(
-                              value: 'archive',
-                              child: Text(r.archived ? 'استعادة' : 'أرشفة'),
-                            ),
-                            if (widget.module.collection == 'academicYears')
-                              const PopupMenuItem(
-                                value: 'activate',
-                                child: Text('تعيين العام الحالي'),
-                              ),
-                          ],
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        r.title,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      if (r.text('date').isNotEmpty ||
+                          r.text('dueDate').isNotEmpty ||
+                          r.archived)
+                        Text(
+                          r.archived
+                              ? 'مُزال • السجل محفوظ'
+                              : (r.text('date').isNotEmpty
+                                    ? r.text('date')
+                                    : r.text('dueDate')),
                         ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (students)
+                            TextButton.icon(
+                              onPressed: () => context.go('/students/${r.id}'),
+                              icon: const Icon(Icons.person_outline),
+                              label: const Text('ملف الطالب'),
+                            ),
+                          OutlinedButton.icon(
+                            onPressed: saving ? null : () => edit(r),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('تعديل'),
+                          ),
+                          TextButton.icon(
+                            onPressed: saving
+                                ? null
+                                : () => toggleRecord(cubit, r),
+                            icon: Icon(
+                              r.archived
+                                  ? Icons.restore
+                                  : Icons.remove_circle_outline,
+                            ),
+                            label: Text(r.archived ? 'استعادة' : 'إزالة'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -290,3 +282,46 @@ class _RecordsBodyState extends State<_RecordsBody> {
     },
   );
 }
+
+Future<void> manageRecords(
+  BuildContext context,
+  String collection, {
+  bool allowCreate = true,
+}) => showDialog<void>(
+  context: context,
+  builder: (dialogContext) => Dialog(
+    insetPadding: const EdgeInsets.all(12),
+    child: SizedBox(
+      width: 760,
+      height: MediaQuery.sizeOf(dialogContext).height * .9,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'إدارة ${moduleFor(collection).label}',
+                    style: Theme.of(dialogContext).textTheme.titleLarge,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close),
+                  label: const Text('تم'),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: RecordsPage(
+              collection: collection,
+              allowCreate: allowCreate,
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
+);

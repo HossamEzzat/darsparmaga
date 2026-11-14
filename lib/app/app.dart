@@ -1,6 +1,7 @@
 import '../features/academic/presentation/calendar_page.dart';
 import '../features/cohort/presentation/cohort_home.dart';
 import '../features/cohort/presentation/follow_board.dart';
+import '../features/cohort/presentation/final_exam_page.dart';
 
 import 'dart:async';
 
@@ -68,10 +69,7 @@ class _GenuisAppState extends State<GenuisApp> {
           builder: (c, s, child) =>
               AppShell(location: s.uri.path, child: child),
           routes: [
-            GoRoute(
-              path: '/dashboard',
-              builder: (_, s) => const CohortHome(),
-            ),
+            GoRoute(path: '/dashboard', builder: (_, s) => const CohortHome()),
             for (final collection in [
               'students',
               'groups',
@@ -104,22 +102,11 @@ class _GenuisAppState extends State<GenuisApp> {
             ),
             GoRoute(
               path: '/homework',
-              builder: (_, s) => const WorkflowPage(
-                initialMode: 'homework',
-                lockMode: true,
-              ),
+              builder: (_, s) =>
+                  const WorkflowPage(initialMode: 'homework', lockMode: true),
             ),
-            GoRoute(
-              path: '/grades',
-              builder: (_, s) => const WorkflowPage(
-                initialMode: 'exam',
-                lockMode: true,
-              ),
-            ),
-            GoRoute(
-              path: '/board',
-              builder: (_, s) => const FollowBoardPage(),
-            ),
+            GoRoute(path: '/grades', builder: (_, s) => const FinalExamPage()),
+            GoRoute(path: '/board', builder: (_, s) => const FollowBoardPage()),
             GoRoute(path: '/points', builder: (_, s) => const PointsPage()),
             GoRoute(
               path: '/leaderboard',
@@ -131,8 +118,7 @@ class _GenuisAppState extends State<GenuisApp> {
             ),
             GoRoute(
               path: '/notifications',
-              builder: (_, s) =>
-                  const HistoryPage(collection: 'notifications'),
+              builder: (_, s) => const HistoryPage(collection: 'notifications'),
             ),
             GoRoute(path: '/reports', builder: (_, s) => const ReportPage()),
             GoRoute(

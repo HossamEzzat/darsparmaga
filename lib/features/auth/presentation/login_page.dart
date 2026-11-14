@@ -201,7 +201,8 @@ class _LoginPageState extends State<LoginPage> {
                                 state.message!,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: state.message!.contains('خطأ') ||
+                                  color:
+                                      state.message!.contains('خطأ') ||
                                           state.message!.contains('فشل')
                                       ? danger
                                       : success,

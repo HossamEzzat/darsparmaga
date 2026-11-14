@@ -11,17 +11,18 @@ const warning = Color(0xFFFBBF24);
 const danger = Color(0xFFF87171);
 
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: accent,
-    brightness: Brightness.dark,
-    surface: surface,
-  ).copyWith(
-    primary: accent,
-    onPrimary: ink,
-    secondary: accentSoft,
-    error: danger,
-    outline: border,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: accent,
+        brightness: Brightness.dark,
+        surface: surface,
+      ).copyWith(
+        primary: accent,
+        onPrimary: ink,
+        secondary: accentSoft,
+        error: danger,
+        outline: border,
+      );
   final base = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
@@ -78,7 +79,10 @@ ThemeData buildTheme() {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: surfaceRaised,
-      contentTextStyle: const TextStyle(fontFamily: 'Cairo', color: Colors.white),
+      contentTextStyle: const TextStyle(
+        fontFamily: 'Cairo',
+        color: Colors.white,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     inputDecorationTheme: InputDecorationTheme(

@@ -31,49 +31,10 @@ class _CohortSettingsState extends State<CohortSettings> {
   }
 
   Future<void> reset() async {
-    final text = TextEditingController();
     final approved = await showDialog<bool>(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: const Text('بدء دفعة جديدة'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'ستُحذف أسماء الطلاب والحضور والواجبات والدرجات من السجل المشترك. لا يمكن التراجع دون نسخة احتياطية.',
-                ),
-                const SizedBox(height: 16),
-                const Text('صدّر نسخة أولًا إن أردت الاحتفاظ بالدفعة السابقة.'),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: text,
-                  onChanged: (_) => set(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'اكتب: حذف الدفعة',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: text.text == 'حذف الدفعة'
-                  ? () => Navigator.pop(c, true)
-                  : null,
-              child: const Text('حذف الدفعة وبدء دفعة جديدة'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const _ResetCohortDialog(),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => text.dispose());
     if (approved != true || !mounted) return;
     setState(() => busy = true);
     final ok = await perform(
@@ -108,6 +69,7 @@ class _CohortSettingsState extends State<CohortSettings> {
           ),
         ),
       ),
+      const SizedBox(height: 12),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -191,6 +153,60 @@ class _CohortSettingsState extends State<CohortSettings> {
             ],
           ),
         ),
+      ),
+    ],
+  );
+}
+
+class _ResetCohortDialog extends StatefulWidget {
+  const _ResetCohortDialog();
+  @override
+  State<_ResetCohortDialog> createState() => _ResetCohortDialogState();
+}
+
+class _ResetCohortDialogState extends State<_ResetCohortDialog> {
+  final controller = TextEditingController();
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('بدء دفعة جديدة'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'ستُحذف بيانات الطلاب والحضور والواجبات والدرجات والنقاط من السجل المشترك على كل أجهزتك. احتفظ بنسخة احتياطية أولًا إن أردت الرجوع إليها.',
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: controller,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'للتأكيد اكتب: حذف الدفعة',
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('الاحتفاظ بالدفعة'),
+      ),
+      FilledButton(
+        onPressed: controller.text == 'حذف الدفعة'
+            ? () => Navigator.pop(context, true)
+            : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+        child: const Text('حذف الدفعة والبدء من جديد'),
       ),
     ],
   );

@@ -26,6 +26,7 @@ class _RecordEditorState extends State<RecordEditor> {
       'enrollmentDate',
       'phone',
       'guardianPhone',
+      if (widget.module.collection == 'exams') 'title',
       // إضافة طالب = الاسم فقط؛ الملاحظات عند التعديل فقط
       if (widget.module.collection == 'students' && widget.record == null)
         'notes',
@@ -43,6 +44,9 @@ class _RecordEditorState extends State<RecordEditor> {
       'startTime': '09:00',
       'endTime': '10:00',
       if (widget.module.collection == 'exams') 'title': 'امتحان نهاية الدفعة',
+      if (widget.module.collection == 'sessions')
+        'title': 'حصة ${now.toIso8601String().substring(0, 10)}',
+      if (widget.module.collection == 'homework') 'maxScore': 10,
       ...?widget.record?.data,
     };
     controllers = {

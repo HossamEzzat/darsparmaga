@@ -16,7 +16,7 @@ const navigation = <({String route, String label, IconData icon})>[
   (route: '/students', label: 'الطلاب', icon: Icons.people_outline),
   (route: '/attendance', label: 'الحضور', icon: Icons.how_to_reg),
   (route: '/homework', label: 'الواجبات', icon: Icons.task_alt),
-  (route: '/grades', label: 'الدرجات', icon: Icons.grade_outlined),
+  (route: '/grades', label: 'امتحان الدفعة', icon: Icons.grade_outlined),
   (route: '/reports', label: 'تقرير المجموعة', icon: Icons.insights_outlined),
   (route: '/board', label: 'الترتيب والدفع', icon: Icons.leaderboard_outlined),
   (route: '/settings', label: 'الإعدادات', icon: Icons.settings_outlined),
@@ -26,7 +26,7 @@ const mobileTabs = <({String route, String label, IconData icon})>[
   (route: '/dashboard', label: 'الرئيسية', icon: Icons.home_outlined),
   (route: '/students', label: 'الطلاب', icon: Icons.people_outline),
   (route: '/attendance', label: 'الحضور', icon: Icons.how_to_reg),
-  (route: '/reports', label: 'التقارير', icon: Icons.insights_outlined),
+  (route: '/homework', label: 'الواجبات', icon: Icons.task_alt),
   (route: '/settings', label: 'المزيد', icon: Icons.menu_rounded),
 ];
 
@@ -70,8 +70,10 @@ class _AppShellState extends State<AppShell> {
   int mobileIndex() {
     final exact = mobileTabs.indexWhere((t) => selected(t.route));
     if (exact >= 0) return exact;
-    if (widget.location == '/homework' || widget.location == '/grades') {
-      return 2;
+    if (widget.location == '/grades' ||
+        widget.location == '/reports' ||
+        widget.location == '/board') {
+      return 4;
     }
     return 0;
   }
@@ -83,7 +85,12 @@ class _AppShellState extends State<AppShell> {
       child: Column(
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(compact ? 8 : 16, 24, compact ? 8 : 16, 18),
+            padding: EdgeInsets.fromLTRB(
+              compact ? 8 : 16,
+              24,
+              compact ? 8 : 16,
+              18,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -171,7 +178,10 @@ class _AppShellState extends State<AppShell> {
     final wide = MediaQuery.sizeOf(context).width >= 1050;
     final preview = context.watch<AuthCubit>().state.preview;
     final title =
-        navigation.where((n) => n.route == widget.location).firstOrNull?.label ??
+        navigation
+            .where((n) => n.route == widget.location)
+            .firstOrNull
+            ?.label ??
         (widget.location.startsWith('/students/') ? 'ملف الطالب' : 'جينيس');
     return Scaffold(
       key: scaffoldKey,

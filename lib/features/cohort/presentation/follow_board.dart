@@ -72,8 +72,7 @@ class _FollowBoardPageState extends State<FollowBoardPage> {
         children: [
           const PageHeader(
             title: 'الترتيب واستحقاق الشهر',
-            subtitle:
-                'الشهر من يوم ١ إلى يوم ١ التالي. أكثر من نصف حصص الشهر = شهر كامل للدفع مع السنتر.',
+            subtitle: 'الشهر من يوم ١ إلى يوم ١ التالي. أكثر من نصف حصص الشهر = شهر كامل للدفع مع السنتر.',
           ),
           Card(
             child: Padding(
@@ -208,8 +207,7 @@ class _FollowBoardPageState extends State<FollowBoardPage> {
                         'امتحان ${(row['examAverage'] as num?)?.toStringAsFixed(0) ?? '—'}',
                       ),
                       trailing: PaymentBadge(label: '${row['payment']}'),
-                      onTap: () =>
-                          context.go('/students/${row['studentId']}'),
+                      onTap: () => context.go('/students/${row['studentId']}'),
                     ),
                   ),
                 ),

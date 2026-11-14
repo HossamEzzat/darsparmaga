@@ -170,10 +170,8 @@ class StatCard extends StatelessWidget {
             ],
             Text(
               value,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(color: color, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
             Text(label, style: Theme.of(context).textTheme.bodyMedium),
@@ -314,10 +312,7 @@ class RankTile extends StatelessWidget {
     child: Card(
       color: highlight ? const Color(0xFF1A2438) : null,
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 8,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
           backgroundColor: medal.withValues(alpha: 0.18),
           foregroundColor: medal,
@@ -355,11 +350,7 @@ class PaymentBadge extends StatelessWidget {
     ),
     child: Text(
       label,
-      style: TextStyle(
-        color: color,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-      ),
+      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
     ),
   );
 }
@@ -391,24 +382,52 @@ class StatusChoiceChips extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final entry in options.entries)
-        FilterChip(
-          selected: value == entry.key,
-          label: Text(entry.value),
-          selectedColor: tone(entry.key).withValues(alpha: 0.22),
-          checkmarkColor: tone(entry.key),
-          labelStyle: TextStyle(
-            color: value == entry.key ? tone(entry.key) : Colors.white70,
-            fontWeight: value == entry.key ? FontWeight.w700 : FontWeight.w500,
-          ),
-          onSelected: (_) => onChanged(entry.key),
+  Widget build(BuildContext context) {
+    if (options.length <= 4) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final entry in options.entries) ...[
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: ChoiceChip(
+                  selected: value == entry.key,
+                  label: Text(entry.value),
+                  selectedColor: tone(entry.key).withValues(alpha: 0.24),
+                  labelStyle: TextStyle(
+                    color: value == entry.key ? tone(entry.key) : Colors.white70,
+                    fontWeight:
+                        value == entry.key ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                  onSelected: (_) => onChanged(entry.key),
+                ),
+              ),
+            ],
+          ],
         ),
-    ],
-  );
+      );
+    }
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final entry in options.entries)
+          FilterChip(
+            selected: value == entry.key,
+            label: Text(entry.value),
+            selectedColor: tone(entry.key).withValues(alpha: 0.22),
+            checkmarkColor: tone(entry.key),
+            labelStyle: TextStyle(
+              color: value == entry.key ? tone(entry.key) : Colors.white70,
+              fontWeight:
+                  value == entry.key ? FontWeight.w700 : FontWeight.w500,
+            ),
+            onSelected: (_) => onChanged(entry.key),
+          ),
+      ],
+    );
+  }
 }
 
 class ActionTile extends StatelessWidget {
@@ -436,7 +455,9 @@ class ActionTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: primary ? accent.withValues(alpha: 0.45) : border),
+          border: Border.all(
+            color: primary ? accent.withValues(alpha: 0.45) : border,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
