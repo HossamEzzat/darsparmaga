@@ -1,6 +1,3 @@
 {
-  "OWNER_UID": "REPLACE_WITH_TEACHER_UID",
-  "FUNCTIONS_REGION": "europe-west1",
-  "LOCAL_PREVIEW": false,
-  "TRUSTED_DEVICE_CACHE": false
+  "LOCAL_PREVIEW": true
 }

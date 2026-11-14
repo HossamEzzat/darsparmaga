@@ -4,44 +4,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:darsparmaga/features/auth/domain/auth_repository.dart';
 import 'package:darsparmaga/features/auth/presentation/auth_cubit.dart';
 
-class DelayedAuth implements AuthRepository {
+class LocalAuthStub implements AuthRepository {
   final events = StreamController<bool>.broadcast(sync: true);
-  final complete = Completer<void>();
-  bool authenticated = false;
   @override
-  bool get configured => true;
+  bool get configured => false;
   @override
-  bool get signedIn => authenticated;
+  bool get signedIn => false;
   @override
   Stream<bool> get changes => events.stream;
   @override
-  Future<void> signIn(String email, String password) async {
-    authenticated = true;
-    events.add(true);
-    await complete.future;
-  }
-
+  Future<void> signIn(String email, String password) async {}
   @override
-  Future<void> signOut() async {
-    authenticated = false;
-    events.add(false);
-  }
-
+  Future<void> signOut() async {}
   @override
   Future<void> resetPassword(String email) async {}
 }
 
 void main() {
-  test('auth does not expose a signed-in route before repository switching finishes', () async {
-    final repo = DelayedAuth();
+  test('enterLocal opens the on-device school record', () async {
+    final repo = LocalAuthStub();
     final cubit = AuthCubit(repo);
-    final future = cubit.login('test@example.com', 'test');
-    expect(cubit.state.busy, true);
-    expect(cubit.state.signedIn, false);
-    repo.complete.complete();
-    await future;
+    cubit.enterLocal();
     expect(cubit.state.signedIn, true);
-    expect(cubit.state.busy, false);
+    expect(cubit.state.preview, true);
+    await cubit.logout();
+    expect(cubit.state.signedIn, false);
     await cubit.close();
     await repo.events.close();
   });

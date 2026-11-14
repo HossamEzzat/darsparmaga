@@ -78,7 +78,7 @@ class PreviewRepository implements SchoolRepository {
   }
 
   @override
-  Stream<String> get syncStatus => Stream.value('سجل محلي على هذا الجهاز');
+  Stream<String> get syncStatus => Stream.value('سجل محفوظ على هذا الجهاز');
   @override
   bool get preview => true;
 

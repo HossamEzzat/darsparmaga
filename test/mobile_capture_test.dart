@@ -10,7 +10,7 @@ import 'package:darsparmaga/app/app.dart';
 import 'package:darsparmaga/core/data/preview_repository.dart';
 import 'package:darsparmaga/core/domain/school_repository.dart';
 import 'package:darsparmaga/features/auth/domain/auth_repository.dart';
-import 'package:darsparmaga/features/auth/data/firebase_auth_repository.dart';
+import 'package:darsparmaga/features/auth/data/local_auth_repository.dart';
 
 void main() {
   const destination = String.fromEnvironment('SCREENSHOT_DIR');
@@ -25,7 +25,7 @@ void main() {
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
-    GetIt.I.registerSingleton<AuthRepository>(PreviewAuthRepository());
+    GetIt.I.registerSingleton<AuthRepository>(LocalAuthRepository());
     GetIt.I.registerSingleton<SchoolRepository>(PreviewRepository());
     addTearDown(() => GetIt.I.reset());
     final boundary = GlobalKey();
@@ -33,7 +33,7 @@ void main() {
       RepaintBoundary(key: boundary, child: const GenuisApp()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('استكشاف الواجهة'));
+    await tester.tap(find.text('فتح السجل المحلي'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     if (destination.isNotEmpty) {

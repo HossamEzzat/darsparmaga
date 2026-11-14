@@ -4,9 +4,14 @@ service cloud.firestore {
   function owner() {
    return request.auth != null && (!exists(/databases/$(database)/documents/private/maintenance) || get(/databases/$(database)/documents/private/maintenance).data.active != true) && request.auth.uid == get(/databases/$(database)/documents/private/owner).data.uid;
   }
+  function schoolCollection(collection) {
+   return collection in ['academicYears','terms','groups','students','enrollments','sessions','attendanceRecords','exams','examResults','homework','homeworkSubmissions','pointTransactions','pointBalances','badges','studentBadges','rewards','rewardRedemptions','activities','notifications','settings','studentCodes','reversals'];
+  }
+  match /private/{document} {
+   allow read, write: if false;
+  }
   match /{collection}/{document} {
-   allow read: if owner() && collection in ['academicYears','terms','groups','students','enrollments','sessions','attendanceRecords','exams','examResults','homework','homeworkSubmissions','pointTransactions','pointBalances','badges','studentBadges','rewards','rewardRedemptions','activities','notifications','settings'];
-   allow write: if false;
+   allow read, write: if owner() && schoolCollection(collection);
   }
  }
 }

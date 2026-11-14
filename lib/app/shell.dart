@@ -179,7 +179,6 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 1050;
-    final preview = context.watch<AuthCubit>().state.preview;
     return Scaffold(
       drawer: wide ? null : Drawer(child: menu(false, true)),
       appBar: AppBar(
@@ -201,15 +200,11 @@ class _AppShellState extends State<AppShell> {
         actions: [
           Tooltip(
             message: sync,
-            child: Padding(
-              padding: const EdgeInsets.all(8),
+            child: const Padding(
+              padding: EdgeInsets.all(8),
               child: Icon(
-                sync == 'متصل بالسحابة'
-                    ? Icons.cloud_done_outlined
-                    : Icons.cloud_outlined,
-                color: sync == 'متصل بالسحابة'
-                    ? Colors.tealAccent
-                    : Colors.amber,
+                Icons.sd_storage_outlined,
+                color: Colors.amber,
                 size: 20,
               ),
             ),
@@ -253,27 +248,18 @@ class _AppShellState extends State<AppShell> {
           Expanded(
             child: Column(
               children: [
-                if (!preview &&
-                    const bool.fromEnvironment('CLOUD_SERVICES_PENDING'))
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text(
-                      'خدمات الحفظ السحابي قيد التفعيل؛ لم يكتمل التشغيل السحابي بعد.',
-                    ),
+                Container(
+                  width: double.infinity,
+                  color: const Color(0xFF38301D),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
                   ),
-                if (preview)
-                  Container(
-                    width: double.infinity,
-                    color: const Color(0xFF38301D),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
-                    ),
-                    child: const Text(
-                      'سجل محلي على هذا الجهاز • لا يُزامَن مع السحابة • البيانات تبقى بعد إعادة فتح التطبيق',
-                      style: TextStyle(color: Color(0xFFFBD38D), fontSize: 12),
-                    ),
+                  child: const Text(
+                    'سجل محفوظ على هذا الجهاز • صدّر نسخة احتياطية للاحتفاظ بها',
+                    style: TextStyle(color: Color(0xFFFBD38D), fontSize: 12),
                   ),
+                ),
                 BlocBuilder<ActionCubit, bool>(
                   builder: (_, busy) => busy
                       ? const LinearProgressIndicator(minHeight: 2)

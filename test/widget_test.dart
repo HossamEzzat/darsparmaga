@@ -6,12 +6,12 @@ import 'package:darsparmaga/app/shell.dart';
 import 'package:darsparmaga/app/app.dart';
 import 'package:darsparmaga/core/data/preview_repository.dart';
 import 'package:darsparmaga/core/domain/school_repository.dart';
-import 'package:darsparmaga/features/auth/data/firebase_auth_repository.dart';
+import 'package:darsparmaga/features/auth/data/local_auth_repository.dart';
 import 'package:darsparmaga/features/auth/domain/auth_repository.dart';
 
 void main() {
   setUp(() {
-    GetIt.I.registerSingleton<AuthRepository>(PreviewAuthRepository());
+    GetIt.I.registerSingleton<AuthRepository>(LocalAuthRepository());
     GetIt.I.registerSingleton<SchoolRepository>(PreviewRepository());
   });
   tearDown(() => GetIt.I.reset());
@@ -25,11 +25,11 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(const GenuisApp());
       await tester.pumpAndSettle();
-      expect(find.text('استكشاف الواجهة'), findsOneWidget);
-      final context = tester.element(find.text('استكشاف الواجهة'));
+      expect(find.text('فتح السجل المحلي'), findsOneWidget);
+      final context = tester.element(find.text('فتح السجل المحلي'));
       expect(Directionality.of(context), TextDirection.rtl);
       expect(Theme.of(context).brightness, Brightness.dark);
-      await tester.tap(find.text('استكشاف الواجهة'));
+      await tester.tap(find.text('فتح السجل المحلي'));
       await tester.pumpAndSettle();
       expect(find.text('مساحة إنجازك'), findsOneWidget);
       expect(tester.takeException(), isNull);

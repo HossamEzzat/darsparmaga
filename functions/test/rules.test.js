@@ -42,21 +42,34 @@ test("teacher can read students", async () =>
   assertSucceeds(
     getDoc(doc(env.authenticatedContext("teacher").firestore(), "students/s1")),
   ));
-test("teacher cannot forge a balance or audit", async () => {
+test("teacher can write school collections on free Spark path", async () => {
   for (const name of [
     "pointBalances",
     "pointTransactions",
     "activities",
     "students",
-    "private",
   ])
-    await assertFails(
+    await assertSucceeds(
       setDoc(
         doc(env.authenticatedContext("teacher").firestore(), name + "/forged"),
         { balance: 999 },
       ),
     );
 });
+test("teacher cannot write private server metadata", async () =>
+  assertFails(
+    setDoc(
+      doc(env.authenticatedContext("teacher").firestore(), "private/forged"),
+      { uid: "attacker" },
+    ),
+  ));
+test("stranger cannot write school collections", async () =>
+  assertFails(
+    setDoc(
+      doc(env.authenticatedContext("stranger").firestore(), "students/forged"),
+      { name: "x" },
+    ),
+  ));
 test("teacher cannot read private server metadata", async () =>
   assertFails(
     getDoc(

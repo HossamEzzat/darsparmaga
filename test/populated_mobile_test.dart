@@ -7,7 +7,7 @@ import 'package:darsparmaga/app/shell.dart';
 import 'package:darsparmaga/core/data/preview_repository.dart';
 import 'package:darsparmaga/core/domain/school_repository.dart';
 import 'package:darsparmaga/features/auth/domain/auth_repository.dart';
-import 'package:darsparmaga/features/auth/data/firebase_auth_repository.dart';
+import 'package:darsparmaga/features/auth/data/local_auth_repository.dart';
 
 void main() {
   for (final width in [360.0, 1440.0]) {
@@ -47,7 +47,7 @@ void main() {
       });
       repo.engine.loadState(e.exportBackup());
       GetIt.I.registerSingleton<SchoolRepository>(repo);
-      GetIt.I.registerSingleton<AuthRepository>(PreviewAuthRepository());
+      GetIt.I.registerSingleton<AuthRepository>(LocalAuthRepository());
       addTearDown(() => GetIt.I.reset());
       tester.view.physicalSize = Size(width, 950);
       tester.view.devicePixelRatio = 1;
@@ -55,7 +55,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(const GenuisApp());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('استكشاف الواجهة'));
+      await tester.tap(find.text('فتح السجل المحلي'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(
