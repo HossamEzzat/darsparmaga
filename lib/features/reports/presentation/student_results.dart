@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/async_action.dart';
 import '../data/student_filters.dart';
-import '../data/export_service.dart';
 
 class StudentResults extends StatefulWidget {
   const StudentResults({super.key, required this.report});
@@ -58,16 +57,6 @@ class _StudentResultsState extends State<StudentResults> {
     } on StateError catch (e) {
       error = e.message;
     }
-    final export = {
-      ...widget.report,
-      'students': rows,
-      'filterDescription':
-          'الاسم: ${query.text} • الحالة: ${status == 'all'
-              ? 'الكل'
-              : status == 'active'
-              ? 'نشط'
-              : 'مؤرشف'} • نطاق النقاط: ${minPoints.text} إلى ${maxPoints.text} • نطاق الدرجة: ${minExam.text} إلى ${maxExam.text}',
-    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -75,11 +64,11 @@ class _StudentResultsState extends State<StudentResults> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'بحث الأداء التفصيلي',
+              'أداء الطلاب في المجموعة',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const Text(
-              'المرشحات التالية تخص قائمة الطلاب وتصديرها، داخل العام والمجموعة والفترة المعروضة.',
+              'ابحث وصفِّ داخل لوحة المجموعة. اضغط اسم الطالب لفتح تقريره.',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -205,6 +194,8 @@ class _StudentResultsState extends State<StudentResults> {
                 subtitle: Text(
                   'الحضور: ${s['attendance'] ?? '—'}٪ • الاختبارات: ${s['examAverage'] ?? '—'}٪\nالرصيد: ${s['balance']} • الواجبات: ${s['homework'] ?? '—'}٪',
                 ),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => context.go('/students/${s['studentId']}'),
               ),
             Wrap(
               spacing: 12,
@@ -218,24 +209,6 @@ class _StudentResultsState extends State<StudentResults> {
                       ? null
                       : () => setState(() => page++),
                   child: const Text('التالي'),
-                ),
-                OutlinedButton(
-                  onPressed: error != null
-                      ? null
-                      : () => perform(
-                          context,
-                          () => ExportService().reportCsv(export),
-                        ),
-                  child: const Text('تصدير النتائج CSV'),
-                ),
-                OutlinedButton(
-                  onPressed: error != null
-                      ? null
-                      : () => perform(
-                          context,
-                          () => ExportService().reportPdf(export),
-                        ),
-                  child: const Text('طباعة النتائج'),
                 ),
               ],
             ),

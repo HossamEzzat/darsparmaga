@@ -11,7 +11,7 @@ import 'package:darsparmaga/features/auth/data/local_auth_repository.dart';
 
 void main() {
   for (final width in [360.0, 1440.0]) {
-    testWidgets('populated dashboard reports and student profile at $width', (
+    testWidgets('populated cohort home and student profile at $width', (
       tester,
     ) async {
       final repo = PreviewRepository(), e = PreviewRepository().engine;
@@ -38,6 +38,7 @@ void main() {
         'groupId': group,
       });
       e.dispatch('activateYear', {'id': year});
+      e.prepareCohort();
       e.dispatch('adjustPoints', {
         'studentId': student,
         'academicYearId': year,
@@ -57,14 +58,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('فتح السجل المحلي'));
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(
-        find.text('توزيع أرصدة الطلاب'),
-        300,
-        scrollable: find.byType(Scrollable).last,
-        maxScrolls: 30,
-      );
-      expect(find.text('توزيع أرصدة الطلاب'), findsOneWidget);
+      expect(find.text('متابعة طلابي'), findsOneWidget);
+      expect(find.textContaining('حضور اليوم'), findsOneWidget);
       expect(tester.takeException(), isNull);
       final router = GoRouter.of(tester.element(find.byType(AppShell)));
       router.go('/students/$student');

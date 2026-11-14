@@ -4,12 +4,9 @@ import 'package:get_it/get_it.dart';
 import 'package:fl_chart/fl_chart.dart';
 
 import '../../../core/domain/school_repository.dart';
-import '../../../core/widgets/reference_field.dart';
-import '../../../core/widgets/async_action.dart';
-import '../data/export_service.dart';
+import '../../../core/widgets/ui_kit.dart';
 import 'report_cubit.dart';
 import 'student_results.dart';
-import '../../activity/presentation/history_page.dart';
 
 class ReportPage extends StatelessWidget {
   const ReportPage({
@@ -46,6 +43,7 @@ class _ReportBodyState extends State<_ReportBody> {
 
   Future<void> prime() async {
     try {
+      await GetIt.I<SchoolRepository>().command('prepareCohort',{});
       final settings = await GetIt.I<SchoolRepository>().get(
         'settings',
         'general',
@@ -53,7 +51,7 @@ class _ReportBodyState extends State<_ReportBody> {
       final id = settings?.text('currentYearId');
       if (!mounted || id == null || id.isEmpty) return;
       setState(() => year = id);
-      if (widget.dashboard || widget.leaderboard) {
+      if (mounted) {
         await context.read<ReportCubit>().generate(
           id,
           date(range.start),
@@ -72,22 +70,16 @@ class _ReportBodyState extends State<_ReportBody> {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            widget.dashboard
-                ? 'مساحة إنجازك'
+          PageHeader(
+            title: widget.dashboard
+                ? 'لوحة المجموعة'
                 : widget.leaderboard
                 ? 'لوحة المتصدرين'
-                : 'التقارير والتحليلات',
-            style: Theme.of(context).textTheme.headlineMedium,
+                : 'تقرير المجموعة',
+            subtitle: widget.dashboard
+                ? 'مرحبًا م. حسام، تابع مؤشرات المجموعة هنا مباشرة.'
+                : 'مؤشرات المجموعة والطلاب على الشاشة بدون تنزيل أو PDF.',
           ),
-          const SizedBox(height: 8),
-          Text(
-            widget.dashboard
-                ? 'مرحبًا م. حسام، تابع طلابك واتخذ الخطوة التالية.'
-                : 'بيانات فعلية ضمن العام والنطاق المحدد',
-            style: const TextStyle(color: Colors.white60),
-          ),
-          const SizedBox(height: 24),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -96,35 +88,6 @@ class _ReportBodyState extends State<_ReportBody> {
                 runSpacing: 16,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  SizedBox(
-                    width: 240,
-                    child: ReferenceField(
-                      collection: 'academicYears',
-                      label: 'العام الدراسي',
-                      value: year,
-                      onChanged: (v) => setState(() {
-                        year = v;
-                        group = null;
-                      }),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 240,
-                    child: ReferenceField(
-                      collection: 'groups',
-                      label: 'المجموعة (اختياري)',
-                      required: false,
-                      year: year,
-                      value: group,
-                      onChanged: (v) => setState(() => group = v),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: group == null
-                        ? null
-                        : () => setState(() => group = null),
-                    child: const Text('كل المجموعات'),
-                  ),
                   OutlinedButton.icon(
                     onPressed: () async {
                       final value = await showDateRangePicker(
@@ -176,7 +139,7 @@ class _ReportBodyState extends State<_ReportBody> {
                   Text('كل تقدّم يبدأ بخطوة'),
                   SizedBox(height: 8),
                   Text(
-                    'أضف العام الدراسي وطلابك، ثم اختر النطاق لعرض الأداء.',
+                    'أضف طلابك أولًا، ثم تابع أداءهم هنا.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white54),
                   ),
@@ -484,30 +447,6 @@ class _ReportBodyState extends State<_ReportBody> {
               ),
             const SizedBox(height: 24),
             StudentResults(report: data),
-            if (widget.dashboard)
-              const SizedBox(
-                height: 480,
-                child: HistoryPage(collection: 'activities', embedded: true),
-              ),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      perform(context, () => ExportService().reportCsv(data)),
-                  icon: const Icon(Icons.download),
-                  label: const Text('تصدير ملف Excel متوافق'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      perform(context, () => ExportService().reportPdf(data)),
-                  icon: const Icon(Icons.print_outlined),
-                  label: const Text('طباعة / PDF'),
-                ),
-              ],
-            ),
           ],
         ],
       );

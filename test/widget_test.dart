@@ -31,25 +31,28 @@ void main() {
       expect(Theme.of(context).brightness, Brightness.dark);
       await tester.tap(find.text('فتح السجل المحلي'));
       await tester.pumpAndSettle();
-      expect(find.text('مساحة إنجازك'), findsOneWidget);
+      expect(find.text('متابعة طلابي'), findsOneWidget);
+      // Home loads teacher board asynchronously without animated progress.
       expect(tester.takeException(), isNull);
-      if (width < 1050) {
-        await tester.tap(find.byTooltip('فتح قائمة التنقل'));
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text('الطلاب').last);
+      final router = GoRouter.of(tester.element(find.byType(AppShell)));
+      router.go('/students');
       await tester.pumpAndSettle();
-      expect(find.text('إضافة طالب'), findsOneWidget);
+      expect(find.text('إضافة طالب'), findsWidgets);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('إضافة طالب'));
+      await tester.tap(find.text('إضافة طالب').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('حفظ'));
+      expect(
+        find.text('اكتب اسم الطالب فقط. الكود يُنشأ تلقائيًا.'),
+        findsOneWidget,
+      );
+      expect(find.text('رقم الهاتف'), findsNothing);
+      expect(find.text('هاتف ولي الأمر'), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'إضافة'));
       await tester.pumpAndSettle();
       expect(find.text('هذا الحقل مطلوب'), findsWidgets);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('إلغاء'));
       await tester.pumpAndSettle();
-      final router = GoRouter.of(tester.element(find.byType(AppShell)));
       for (final entry in navigation) {
         router.go(entry.route);
         await tester.pumpAndSettle();

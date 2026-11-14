@@ -1,3 +1,5 @@
 {
-  "LOCAL_PREVIEW": true
+  "OWNER_UID": "REPLACE_WITH_TEACHER_UID",
+  "LOCAL_PREVIEW": false,
+  "TRUSTED_DEVICE_CACHE": false
 }

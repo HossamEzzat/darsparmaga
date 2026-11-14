@@ -22,6 +22,7 @@ class WorkflowCubit extends Cubit<WorkflowState> {
   final SchoolRepository repository;
   SchoolRecord? target;
   String mode = 'attendance';
+  void reset(){target=null;emit(const WorkflowState());}
   Future<void> load(SchoolRecord entity, String value) async {
     target = entity;
     mode = value;
@@ -44,7 +45,7 @@ class WorkflowCubit extends Cubit<WorkflowState> {
           .toSet();
       final students = (await Future.wait(
         ids.map((id) => repository.get('students', id)),
-      )).whereType<SchoolRecord>().toList();
+      )).whereType<SchoolRecord>().where((s)=>!s.archived).toList();
       String? after;
       final collection = value == 'attendance'
           ? 'attendanceRecords'
@@ -71,7 +72,7 @@ class WorkflowCubit extends Cubit<WorkflowState> {
         emit(
           WorkflowState(
             students: students,
-            records: {for (final r in saved) r.text('studentId'): r.data},
+            records: {for(final student in students) student.id:{'status':value=='homework'?'missing':'present'},for (final r in saved) r.text('studentId'): r.data},
           ),
         );
       }

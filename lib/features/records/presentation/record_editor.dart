@@ -17,12 +17,36 @@ class _RecordEditorState extends State<RecordEditor> {
   final form = GlobalKey<FormState>();
   late final Map<String, TextEditingController> controllers;
   late final Map<String, dynamic> data;
+  Iterable<FieldSpec> get fields {
+    final hidden = {
+      'academicYearId',
+      'groupId',
+      'termId',
+      'code',
+      'enrollmentDate',
+      'phone',
+      'guardianPhone',
+      // إضافة طالب = الاسم فقط؛ الملاحظات عند التعديل فقط
+      if (widget.module.collection == 'students' && widget.record == null)
+        'notes',
+    };
+    return widget.module.fields.where((f) => !hidden.contains(f.key));
+  }
+
   @override
   void initState() {
     super.initState();
-    data = {...?widget.record?.data};
+    final now = DateTime.now();
+    data = {
+      'date': now.toIso8601String().substring(0, 10),
+      'dueDate': now.toIso8601String().substring(0, 10),
+      'startTime': '09:00',
+      'endTime': '10:00',
+      if (widget.module.collection == 'exams') 'title': 'امتحان نهاية الدفعة',
+      ...?widget.record?.data,
+    };
     controllers = {
-      for (final f in widget.module.fields)
+      for (final f in fields)
         if (f.kind != 'reference')
           f.key: TextEditingController(text: data[f.key]?.toString() ?? ''),
     };
@@ -85,83 +109,110 @@ class _RecordEditorState extends State<RecordEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(
-      '${widget.record == null ? 'إضافة' : 'تعديل'} ${widget.module.singular}',
-    ),
-    content: SizedBox(
-      width: 520,
-      child: SingleChildScrollView(
-        child: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final field in widget.module.fields)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: field.kind == 'reference'
-                      ? ReferenceField(
-                          collection: field.source!,
-                          required: field.required,
-                          label: field.label,
-                          value: data[field.key] as String?,
-                          onChanged: (v) => setState(() {
-                            data[field.key] = v;
-                            if (field.key == 'academicYearId') {
-                              data.remove('groupId');
-                              data.remove('termId');
-                            }
-                          }),
-                          year:
-                              (field.source == 'groups' ||
-                                  field.source == 'terms')
-                              ? data['academicYearId'] as String?
-                              : null,
-                        )
-                      : TextFormField(
-                          controller: controllers[field.key],
-                          decoration: InputDecoration(
-                            labelText: field.label,
-                            suffixIcon: field.kind == 'date'
-                                ? const Icon(Icons.calendar_today_outlined)
+  Widget build(BuildContext context) {
+    final addingStudent =
+        widget.module.collection == 'students' && widget.record == null;
+    return AlertDialog(
+      title: Text(
+        addingStudent
+            ? 'إضافة طالب'
+            : '${widget.record == null ? 'إضافة' : 'تعديل'} ${widget.module.singular}',
+      ),
+      content: SizedBox(
+        width: addingStudent ? 420 : 520,
+        child: SingleChildScrollView(
+          child: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (addingStudent)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: Text(
+                      'اكتب اسم الطالب فقط. الكود يُنشأ تلقائيًا.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                for (final field in fields)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: field.kind == 'reference'
+                        ? ReferenceField(
+                            collection: field.source!,
+                            required: field.required,
+                            label: field.label,
+                            value: data[field.key] as String?,
+                            onChanged: (v) => setState(() {
+                              data[field.key] = v;
+                              if (field.key == 'academicYearId') {
+                                data.remove('groupId');
+                                data.remove('termId');
+                              }
+                            }),
+                            year:
+                                (field.source == 'groups' ||
+                                    field.source == 'terms')
+                                ? data['academicYearId'] as String?
                                 : null,
+                          )
+                        : TextFormField(
+                            controller: controllers[field.key],
+                            autofocus: addingStudent && field.key == 'name',
+                            decoration: InputDecoration(
+                              labelText: field.label,
+                              hintText: addingStudent && field.key == 'name'
+                                  ? 'مثال: أحمد محمد'
+                                  : null,
+                              suffixIcon: field.kind == 'date'
+                                  ? const Icon(Icons.calendar_today_outlined)
+                                  : null,
+                            ),
+                            textInputAction: addingStudent
+                                ? TextInputAction.done
+                                : TextInputAction.next,
+                            onFieldSubmitted: addingStudent
+                                ? (_) => submit()
+                                : null,
+                            keyboardType: field.kind == 'number'
+                                ? TextInputType.number
+                                : TextInputType.text,
+                            readOnly:
+                                field.kind == 'date' || field.kind == 'time',
+                            onTap: field.kind == 'date' || field.kind == 'time'
+                                ? () => pickValue(field)
+                                : null,
+                            validator: (v) => validateSpec(field, v ?? ''),
                           ),
-                          keyboardType: field.kind == 'number'
-                              ? TextInputType.number
-                              : TextInputType.text,
-                          readOnly:
-                              field.kind == 'date' || field.kind == 'time',
-                          onTap: field.kind == 'date' || field.kind == 'time'
-                              ? () => pickValue(field)
-                              : null,
-                          validator: (v) => validateSpec(field, v ?? ''),
-                        ),
-                ),
-            ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('إلغاء'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (!form.currentState!.validate()) return;
-          for (final f in widget.module.fields) {
-            if (f.kind != 'reference') {
-              data[f.key] = f.kind == 'number'
-                  ? num.parse(controllers[f.key]!.text)
-                  : controllers[f.key]!.text.trim();
-            }
-          }
-          Navigator.pop(context, data);
-        },
-        child: const Text('حفظ'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: submit,
+          child: Text(addingStudent ? 'إضافة' : 'حفظ'),
+        ),
+      ],
+    );
+  }
+
+  void submit() {
+    if (!form.currentState!.validate()) return;
+    for (final f in fields) {
+      if (f.kind != 'reference') {
+        data[f.key] = f.kind == 'number'
+            ? num.parse(controllers[f.key]!.text)
+            : controllers[f.key]!.text.trim();
+      }
+    }
+    Navigator.pop(context, data);
+  }
 }

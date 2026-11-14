@@ -2,31 +2,18 @@
 
 ## تدفق العمل
 
-Flutter Material 3 / RTL / Cairo → Cubit → SchoolRepository → SchoolEngine على الجهاز مع حفظ SharedPreferences. get_it يوفّر الاعتماديات؛ GoRouter يحمي المسارات. نماذج السجلات Freezed/JSON. الوحدات المتخصصة للحضور والنقاط والتقارير منفصلة.
+Flutter Material 3 / RTL / Cairo → Cubit → SchoolRepository → SchoolEngine → Cloud Firestore.
 
-## التخزين
+حساب Firebase Auth واحد مشترك (المدرس والمساعدة). القواعد تسمح بالقراءة/الكتابة للمالك فقط على مجموعات الدراسة. `private/*` مرفوض من العميل.
 
-- المصدر الوحيد للبيانات أثناء التشغيل: `PreviewRepository` + `SchoolEngine`.
-- لا Firebase Auth ولا Firestore ولا Cloud Functions في مسار التطبيق الحالي.
-- النسخ الاحتياطية عبر التصدير/الاستيراد من الواجهة.
+بدون Cloud Functions على خطة Spark: المنطق في SchoolEngine ثم مزامنة الفروقات إلى Firestore.
 
-## مجموعات البيانات (محليًا)
+## تبسيط الدفعة
 
-| المجموعة | الحقول والعلاقات الأساسية |
-|---|---|
-| students | name، code الفريد، phone/guardianPhone اختياريان، enrollmentDate، notes، status |
-| academicYears | name، startDate، endDate، status |
-| terms | academicYearId، name، startDate، endDate |
-| groups | academicYearId، name، schedule، description، status |
-| enrollments | studentId + academicYearId + groupId |
-| sessions / exams / homework | year/group مع التواريخ والدرجات |
-| attendanceRecords / examResults / homeworkSubmissions | السجلات الدراسية |
-| pointTransactions / pointBalances | دفتر النقاط والأرصدة |
-| badges / studentBadges / rewards / rewardRedemptions | الشارات والمكافآت |
-| activities / notifications / settings | السجل والتنبيهات والإعدادات |
+`prepareCohort` ينشئ تلقائيًا عامًا ومجموعة داخليين («دفعة الصف الثاني الثانوي» / «مجموعتي • برمجة بكالوريا») ويربط الطلاب. الواجهة لا تطلب إعداد أعوام أو مجموعات.
 
-## الاتساق
+`startNewCohort` يمسح السجل المشترك بعد تأكيد صريح ويبدأ دفعة فارغة.
 
-- النقاط والصرف والعكس عبر المحرك مع requestId لمنع التكرار.
-- السجلات المهمة لا تُعدَّل مباشرة؛ التصحيحات تُضاف إلى الدفتر.
-- التقارير والاستعادة تضع حدودًا صريحة كما في الواجهة.
+## الواجهة الأساسية
+
+الرئيسية، الطلاب، الحضور، الواجبات، امتحان نهاية الدفعة، الإعدادات والنسخ.

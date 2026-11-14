@@ -1,4 +1,6 @@
 import '../features/academic/presentation/calendar_page.dart';
+import '../features/cohort/presentation/cohort_home.dart';
+import '../features/cohort/presentation/follow_board.dart';
 
 import 'dart:async';
 
@@ -17,7 +19,7 @@ import '../features/reports/presentation/report_page.dart';
 import '../features/points/presentation/points_page.dart';
 import '../features/activity/presentation/history_page.dart';
 import '../features/students/presentation/student_profile.dart';
-import '../features/settings/presentation/settings_page.dart';
+import '../features/cohort/presentation/cohort_settings.dart';
 import '../core/widgets/async_action.dart';
 import 'theme/app_theme.dart';
 import 'shell.dart';
@@ -41,6 +43,18 @@ class _GenuisAppState extends State<GenuisApp> {
       initialLocation: '/dashboard',
       refreshListenable: refresh,
       redirect: (_, state) {
+        if ([
+          '/academicYears',
+          '/groups',
+          '/terms',
+          '/enrollments',
+        ].contains(state.matchedLocation)) {
+          return '/dashboard';
+        }
+        if (state.matchedLocation == '/exams' ||
+            state.matchedLocation == '/exam') {
+          return '/grades';
+        }
         final loggedIn = auth.state.signedIn;
         if (!loggedIn) {
           return state.matchedLocation == '/login' ? null : '/login';
@@ -56,7 +70,7 @@ class _GenuisAppState extends State<GenuisApp> {
           routes: [
             GoRoute(
               path: '/dashboard',
-              builder: (_, s) => const ReportPage(dashboard: true),
+              builder: (_, s) => const CohortHome(),
             ),
             for (final collection in [
               'students',
@@ -65,8 +79,6 @@ class _GenuisAppState extends State<GenuisApp> {
               'terms',
               'enrollments',
               'sessions',
-              'exams',
-              'homework',
               'badges',
               'rewards',
             ])
@@ -84,12 +96,34 @@ class _GenuisAppState extends State<GenuisApp> {
             ),
             GoRoute(
               path: '/attendance',
-              builder: (_, s) => const WorkflowPage(),
+              builder: (_, s) => WorkflowPage(
+                initialId: s.uri.queryParameters['source'],
+                initialMode: 'attendance',
+                lockMode: true,
+              ),
+            ),
+            GoRoute(
+              path: '/homework',
+              builder: (_, s) => const WorkflowPage(
+                initialMode: 'homework',
+                lockMode: true,
+              ),
+            ),
+            GoRoute(
+              path: '/grades',
+              builder: (_, s) => const WorkflowPage(
+                initialMode: 'exam',
+                lockMode: true,
+              ),
+            ),
+            GoRoute(
+              path: '/board',
+              builder: (_, s) => const FollowBoardPage(),
             ),
             GoRoute(path: '/points', builder: (_, s) => const PointsPage()),
             GoRoute(
               path: '/leaderboard',
-              builder: (_, s) => const ReportPage(leaderboard: true),
+              builder: (_, s) => const FollowBoardPage(),
             ),
             GoRoute(
               path: '/activity',
@@ -97,10 +131,14 @@ class _GenuisAppState extends State<GenuisApp> {
             ),
             GoRoute(
               path: '/notifications',
-              builder: (_, s) => const HistoryPage(collection: 'notifications'),
+              builder: (_, s) =>
+                  const HistoryPage(collection: 'notifications'),
             ),
             GoRoute(path: '/reports', builder: (_, s) => const ReportPage()),
-            GoRoute(path: '/settings', builder: (_, s) => const SettingsPage()),
+            GoRoute(
+              path: '/settings',
+              builder: (_, s) => const CohortSettings(),
+            ),
           ],
         ),
       ],

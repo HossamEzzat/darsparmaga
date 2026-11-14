@@ -48,8 +48,6 @@ const modules = <ModuleSpec>[
   ModuleSpec('students', 'الطلاب', 'طالب', [
     FieldSpec('name', 'اسم الطالب'),
     FieldSpec('code', 'كود الطالب'),
-    FieldSpec('phone', 'رقم الهاتف', required: false),
-    FieldSpec('guardianPhone', 'هاتف ولي الأمر', required: false),
     FieldSpec('enrollmentDate', 'تاريخ الالتحاق', kind: 'date'),
     FieldSpec('notes', 'ملاحظات', required: false),
   ]),

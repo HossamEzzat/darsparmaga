@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 
+import '../../../core/data/firestore_engine_repository.dart';
+import '../../../core/domain/school_repository.dart';
+import '../../../core/utils/errors.dart';
 import '../domain/auth_repository.dart';
 
 class AuthState {
@@ -26,13 +30,45 @@ class AuthCubit extends Cubit<AuthState> {
   final AuthRepository repository;
   late final StreamSubscription<bool> _subscription;
 
+  Future<void> login(String email, String password) async {
+    emit(const AuthState(busy: true));
+    try {
+      await repository.signIn(email, password);
+      await _hydrateCloud();
+      emit(AuthState(signedIn: repository.signedIn));
+    } catch (e) {
+      emit(AuthState(message: friendlyError(e)));
+    }
+  }
+
   void enterLocal() {
     emit(const AuthState(signedIn: true, preview: true));
+  }
+
+  Future<void> reset(String email) async {
+    emit(const AuthState(busy: true));
+    try {
+      await repository.resetPassword(email);
+      emit(
+        const AuthState(
+          message: 'إذا كان البريد مسجلًا ستصلك رسالة استعادة كلمة المرور.',
+        ),
+      );
+    } catch (e) {
+      emit(AuthState(message: friendlyError(e)));
+    }
   }
 
   Future<void> logout() async {
     await repository.signOut();
     emit(const AuthState());
+  }
+
+  Future<void> _hydrateCloud() async {
+    final repo = GetIt.I<SchoolRepository>();
+    if (repo is FirestoreEngineRepository) {
+      await repo.hydrate();
+    }
   }
 
   @override

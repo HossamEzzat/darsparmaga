@@ -111,12 +111,18 @@ class PreviewRepository implements SchoolRepository {
     String? id,
     Map<String, dynamic> data,
   ) async {
-    await _commit(() => engine.saveRecord(collection, id, data));
+    await _commit(() {
+      engine.saveRecord(collection, id, engine.cohortDefaults(collection,data));
+      if(collection=='students'&&engine.read('settings','general')?['simpleCohort']==true)engine.prepareCohort();
+    });
   }
 
   @override
   Future<void> command(String action, Map<String, dynamic> data) async {
-    await _commit(() => engine.dispatch(action, data));
+    await _commit(() {
+      engine.dispatch(action, data);
+      if(action=='importStudents'&&engine.read('settings','general')?['simpleCohort']==true)engine.prepareCohort();
+    });
   }
 
   @override
