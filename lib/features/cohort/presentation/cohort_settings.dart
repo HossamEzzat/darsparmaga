@@ -62,7 +62,7 @@ class _CohortSettingsState extends State<CohortSettings> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('مجموعتي • الصف الثاني الثانوي'),
-              Text('برمجة بكالوريا • امتحان واحد في نهاية الدفعة'),
+              Text('برمجة بكالوريا • امتحانات وكويزات متعددة'),
               SizedBox(height: 12),
               Text('حساب واحد مشترك • التخزين على Firestore'),
             ],

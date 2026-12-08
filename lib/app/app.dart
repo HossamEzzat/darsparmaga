@@ -1,7 +1,7 @@
 import '../features/academic/presentation/calendar_page.dart';
 import '../features/cohort/presentation/cohort_home.dart';
-import '../features/cohort/presentation/follow_board.dart';
-import '../features/cohort/presentation/final_exam_page.dart';
+import '../features/cohort/presentation/month_report.dart';
+import '../features/cohort/presentation/session_log.dart';
 
 import 'dart:async';
 
@@ -105,12 +105,21 @@ class _GenuisAppState extends State<GenuisApp> {
               builder: (_, s) =>
                   const WorkflowPage(initialMode: 'homework', lockMode: true),
             ),
-            GoRoute(path: '/grades', builder: (_, s) => const FinalExamPage()),
-            GoRoute(path: '/board', builder: (_, s) => const FollowBoardPage()),
+            GoRoute(
+              path: '/grades',
+              builder: (_, s) =>
+                  const WorkflowPage(initialMode: 'exam', lockMode: true),
+            ),
+            GoRoute(
+              path: '/sessions',
+              builder: (_, s) => const SessionLogPage(),
+            ),
+            GoRoute(path: '/month', builder: (_, s) => const MonthReportPage()),
+            GoRoute(path: '/board', builder: (_, s) => const MonthReportPage()),
             GoRoute(path: '/points', builder: (_, s) => const PointsPage()),
             GoRoute(
               path: '/leaderboard',
-              builder: (_, s) => const FollowBoardPage(),
+              builder: (_, s) => const MonthReportPage(),
             ),
             GoRoute(
               path: '/activity',

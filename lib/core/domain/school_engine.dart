@@ -79,6 +79,7 @@ class SchoolEngine {
     'settings',
     'studentCodes',
     'reversals',
+    'monthReports',
   ];
 
   static const _labels = {
@@ -91,6 +92,8 @@ class SchoolEngine {
     'activateYear': 'تغيير العام الحالي',
     'import': 'استيراد طلاب',
     'restore': 'استعادة نسخة احتياطية',
+    'monthReport': 'رصد عدد الطلاب أول الشهر',
+    'purgeLegacyCohort': 'مسح البيانات القديمة',
   };
 
   Map<String, dynamic>? read(String collection, String id) {
@@ -146,6 +149,10 @@ class SchoolEngine {
     switch (action) {
       case 'prepareCohort':
         return prepareCohort();
+      case 'purgeLegacyCohort':
+        return purgeLegacyCohort();
+      case 'captureMonthReport':
+        return captureMonthReport(data);
       case 'startNewCohort':
         _require(
           data['confirmation'] == 'حذف الدفعة',
@@ -253,6 +260,7 @@ class SchoolEngine {
       'currentYearId': yearId,
       'currentGroupId': groupId,
       'simpleCohort': true,
+      'purgedGeneration': legacyPurgeGeneration,
     });
     for (final student in _rows(
       'students',
@@ -362,9 +370,9 @@ class SchoolEngine {
         previous != null &&
         previous['status'] != stored['status']) {
       // Keep membership in sync so home/attendance never count removed students.
-      for (final enrollment in _rows('enrollments').where(
-        (row) => row['studentId'] == targetId,
-      )) {
+      for (final enrollment in _rows(
+        'enrollments',
+      ).where((row) => row['studentId'] == targetId)) {
         _put('enrollments', enrollment['id'] as String, {
           ...enrollment,
           'status': stored['status'],
@@ -531,6 +539,15 @@ class SchoolEngine {
               sum + ((row['amount'] as num) < 0 ? -(row['amount'] as num) : 0),
         ),
         'balance': balance.isEmpty ? 0 : balance.first['balance'],
+        ...evaluationGrades(
+          sessionCount: attendance
+              .where((row) => row['status'] != 'excused')
+              .length,
+          present: attendance.where((r) => r['status'] == 'present').length,
+          late: attendance.where((r) => r['status'] == 'late').length,
+          homework: homework,
+          exams: grades,
+        ),
       };
     }).toList();
     final groups = _all('groups', year: year)
@@ -766,10 +783,204 @@ class SchoolEngine {
     if (action == 'searchRecords') return _search(data['query']);
     if (action == 'calendarSessions') return _calendar(data);
     if (action == 'teacherBoard') return _teacherBoard(data);
+    if (action == 'sessionLog') return _sessionLog();
+    if (action == 'monthReport') return _monthReport();
     throw StateError('هذه العملية غير متاحة.');
   }
 
-  /// Month window: day 1 → day 1 next month. Full-month payment if attendance > 50%.
+  /// Clears data that predates the simplified cohort. Runs once; later calls keep new records.
+  Map<String, dynamic> purgeLegacyCohort() {
+    final settings = read('settings', 'general') ?? {};
+    if (settings['purgedGeneration'] == legacyPurgeGeneration) {
+      return {'purged': false};
+    }
+    _db.clear();
+    _put('settings', 'general', {'purgedGeneration': legacyPurgeGeneration});
+    _audit('purgeLegacyCohort', {});
+    return {'purged': true};
+  }
+
+  Map<String, dynamic> captureMonthReport(Map<String, dynamic> data) {
+    prepareCohort();
+    final rawDate = data['date'];
+    final String recordedOn;
+    if (rawDate == null || '$rawDate'.trim().isEmpty) {
+      recordedOn = cairoToday();
+    } else {
+      _require(_date('$rawDate'), 'تاريخ غير صالح');
+      recordedOn = '$rawDate';
+    }
+    final month = recordedOn.substring(0, 7);
+    final firstDay = '$month-01';
+    final existing = read('monthReports', month);
+    if (existing != null) {
+      return {'id': month, ...existing, 'created': false};
+    }
+    final settings = read('settings', 'general') ?? {};
+    final year = settings['currentYearId'] as String?;
+    final group = settings['currentGroupId'] as String?;
+    _require(year != null && group != null, 'جهّز الدفعة أولًا');
+    final previousMonth = shiftMonth(month, -1);
+    final previous = read('monthReports', previousMonth);
+    // Day-1 roster even if the teacher opens later in the month.
+    final active = _activeCountAsOf(year!, group!, firstDay);
+    final previousActive = (previous?['activeStudents'] as num?)?.toInt();
+    final delta = previousActive == null ? null : active - previousActive;
+    final trend = previousActive == null
+        ? 'أول رصد'
+        : delta! > 0
+        ? 'زيادة'
+        : delta < 0
+        ? 'نقص'
+        : 'مستقر';
+    final top = (_teacherBoard({'month': previousMonth})['topThree'] as List)
+        .cast<Map>()
+        .where((row) => (row['score'] as num? ?? 0) > 0)
+        .take(3)
+        .map(
+          (row) => {
+            'studentId': row['studentId'],
+            'name': row['name'],
+            'present': row['present'],
+            'sessionCount': row['sessionCount'],
+            'homeworkSubmitted': row['homeworkSubmitted'],
+            'examAverage': row['examAverage'],
+            'attendanceGrade': row['attendanceGrade'],
+            'homeworkGrade': row['homeworkGrade'],
+            'formGrade': row['formGrade'],
+            'evaluationGrade': row['evaluationGrade'],
+            'score': row['score'],
+            'rank': row['rank'],
+            'payment': row['payment'],
+          },
+        )
+        .toList();
+    final stored = {
+      'month': month,
+      'capturedOn': firstDay,
+      'recordedOn': recordedOn,
+      'onFirstDay': true,
+      'lateRecorded': recordedOn != firstDay,
+      'activeStudents': active,
+      'previousActive': previousActive,
+      'delta': delta,
+      'trend': trend,
+      'previousMonth': previousMonth,
+      'topThree': top,
+      'rankingRule': rankingScoreRule,
+    };
+    _put('monthReports', month, stored);
+    _audit('monthReport', {
+      'month': month,
+      'activeStudents': active,
+      'trend': trend,
+      'recordedOn': recordedOn,
+    });
+    return {'id': month, ...stored, 'created': true};
+  }
+
+  int _activeCountAsOf(String year, String group, String asOfDate) {
+    final roster = _activeRosterIds(year, group);
+    return _rows('students')
+        .where(
+          (row) =>
+              roster.contains(row['id']) &&
+              '${row['enrollmentDate'] ?? ''}'.compareTo(asOfDate) <= 0,
+        )
+        .length;
+  }
+
+  Map<String, dynamic>? _readCensus(String month) {
+    final row = read('monthReports', month);
+    if (row == null) return null;
+    return {'id': month, ...row};
+  }
+
+  Map<String, dynamic> _monthReport() {
+    final settings = read('settings', 'general') ?? {};
+    _require(
+      settings['currentYearId'] != null && settings['currentGroupId'] != null,
+      'جهّز الدفعة أولًا',
+    );
+    final today = cairoToday();
+    final month = today.substring(0, 7);
+    final history = _rows('monthReports')
+      ..sort((a, b) => '${b['id']}'.compareTo('${a['id']}'));
+    final live = _teacherBoard({'month': month});
+    return {
+      'today': today,
+      'month': month,
+      'census': _readCensus(month),
+      'liveActive': live['activeStudents'],
+      'history': history,
+      'attendanceRule': attendanceMonthRule,
+      'rankingRule': rankingScoreRule,
+    };
+  }
+
+  Map<String, dynamic> _sessionLog() {
+    final settings = read('settings', 'general') ?? {};
+    final yearValue = settings['currentYearId'] as String?;
+    final groupValue = settings['currentGroupId'] as String?;
+    _require(yearValue != null && groupValue != null, 'جهّز الدفعة أولًا');
+    final year = yearValue!;
+    final group = groupValue!;
+    final roster = _activeRosterIds(year, group);
+    final sessions =
+        _rows('sessions')
+            .where(
+              (row) =>
+                  row['academicYearId'] == year &&
+                  row['groupId'] == group &&
+                  row['status'] != 'archived',
+            )
+            .toList()
+          ..sort((a, b) {
+            final byDate = '${b['date']}'.compareTo('${a['date']}');
+            if (byDate != 0) return byDate;
+            final byTime = '${b['startTime']}'.compareTo('${a['startTime']}');
+            return byTime != 0 ? byTime : '${b['id']}'.compareTo('${a['id']}');
+          });
+    final attendance = _rows('attendanceRecords');
+    final rows = <Map<String, dynamic>>[];
+    for (final session in sessions) {
+      final latest = <dynamic, String>{};
+      final matching =
+          attendance
+              .where(
+                (row) =>
+                    row['sourceId'] == session['id'] &&
+                    row['groupId'] == group &&
+                    roster.contains(row['studentId']),
+              )
+              .toList()
+            ..sort(
+              (a, b) => '${a['updatedAt'] ?? a['createdAt'] ?? ''}'.compareTo(
+                '${b['updatedAt'] ?? b['createdAt'] ?? ''}',
+              ),
+            );
+      for (final row in matching) {
+        latest[row['studentId']] = '${row['status']}';
+      }
+      final present = latest.values
+          .where((status) => status == 'present' || status == 'late')
+          .length;
+      rows.add({
+        'id': session['id'],
+        'title': session['title'],
+        'date': session['date'],
+        'startTime': session['startTime'],
+        'present': present,
+        'absent': latest.values.where((status) => status == 'absent').length,
+        'excused': latest.values.where((status) => status == 'excused').length,
+        'recorded': latest.length,
+        'unrecorded': roster.length - latest.length,
+        'students': roster.length,
+      });
+    }
+    return {'rows': rows, 'students': roster.length};
+  }
+
   // Today's cards count only the provided active roster (same list as activeStudents).
   // For multiple sessions, each student's latest valid session determines status.
   bool _isActiveStatus(dynamic status) => status != 'archived';
@@ -785,7 +996,9 @@ class SchoolEngine {
         .map((r) => r['studentId'])
         .toSet();
     return _rows('students')
-        .where((r) => _isActiveStatus(r['status']) && memberIds.contains(r['id']))
+        .where(
+          (r) => _isActiveStatus(r['status']) && memberIds.contains(r['id']),
+        )
         .map((r) => r['id'])
         .toSet();
   }
@@ -902,14 +1115,13 @@ class SchoolEngine {
     final rosterIds = _activeRosterIds(yearId, groupId);
     final enrolledIds = _rows('enrollments')
         .where(
-          (row) =>
-              row['academicYearId'] == yearId && row['groupId'] == groupId,
+          (row) => row['academicYearId'] == yearId && row['groupId'] == groupId,
         )
         .map((row) => row['studentId'])
         .toSet();
-    final students = _rows(
-      'students',
-    ).where((row) => enrolledIds.contains(row['id'])).toList();
+    final students = _rows('students')
+        .where((row) => enrolledIds.contains(row['id']))
+        .toList();
     final active = students
         .where((row) => rosterIds.contains(row['id']))
         .toList();
@@ -935,9 +1147,9 @@ class SchoolEngine {
     final rows = active.map((student) {
       final id = student['id'];
       final att = attendance.where((row) => row['studentId'] == id).toList();
-      final present = att
-          .where((row) => row['status'] == 'present' || row['status'] == 'late')
-          .length;
+      final presentOnly = att.where((row) => row['status'] == 'present').length;
+      final late = att.where((row) => row['status'] == 'late').length;
+      final present = presentOnly + late;
       final absent = att.where((row) => row['status'] == 'absent').length;
       final hw = homework.where((row) => row['studentId'] == id).toList();
       final submitted = hw
@@ -946,20 +1158,15 @@ class SchoolEngine {
           )
           .length;
       final grades = exams.where((row) => row['studentId'] == id).toList();
-      final examAverage = grades.isEmpty
-          ? null
-          : grades.fold<num>(
-                  0,
-                  (sum, row) =>
-                      sum +
-                      _percentage(row['score'] as num, row['maxScore'] as num),
-                ) /
-                grades.length;
+      final evaluation = evaluationGrades(
+        sessionCount: sessionCount,
+        present: presentOnly,
+        late: late,
+        homework: hw,
+        exams: grades,
+      );
       final rate = sessionCount == 0 ? null : present / sessionCount;
-      final payment = sessionCount == 0
-          ? 'لا حصص بعد'
-          : (rate! > 0.5 ? 'شهر كامل' : 'نص شهر');
-      final score = present * 3 + submitted + ((examAverage ?? 0) / 10);
+      final payment = attendanceTier(present, sessionCount);
       return {
         'studentId': id,
         'name': student['name'],
@@ -970,10 +1177,14 @@ class SchoolEngine {
         'sessionCount': sessionCount,
         'attendanceRate': rate == null ? null : (rate * 100),
         'homeworkSubmitted': submitted,
-        'examAverage': examAverage,
+        'examAverage': evaluation['examGrade'],
+        'attendanceGrade': evaluation['attendanceGrade'],
+        'homeworkGrade': evaluation['homeworkGrade'],
+        'formGrade': evaluation['formGrade'],
+        'evaluationGrade': evaluation['evaluationGrade'],
         'payment': payment,
         'fullMonth': payment == 'شهر كامل',
-        'score': score,
+        'score': evaluation['evaluationGrade'] ?? 0,
       };
     }).toList();
     rows.sort((a, b) {
@@ -1000,6 +1211,15 @@ class SchoolEngine {
       'halfMonthCount': ranked
           .where((row) => row['payment'] == 'نص شهر')
           .length,
+      'belowHalfCount': ranked
+          .where((row) => row['payment'] == 'أقل من النص')
+          .length,
+      'joinedThisMonth': active
+          .where((row) => '${row['enrollmentDate']}'.startsWith(month))
+          .length,
+      'attendanceRule': attendanceMonthRule,
+      'rankingRule': rankingScoreRule,
+      'census': _readCensus(month),
       'topThree': ranked.take(3).toList(),
       'ranking': ranked,
       'students': ranked,
@@ -1164,6 +1384,9 @@ class SchoolEngine {
       if (mode != 'attendance' && row['score'] != null) {
         _percentage(row['score'] as num, source['maxScore'] as num);
       }
+      if (mode == 'homework' && row['formScore'] != null) {
+        _percentage(row['formScore'] as num, source['maxScore'] as num);
+      }
       final notes = '${row['notes'] ?? ''}';
       _require(notes.length <= 2000, 'ملاحظات غير صالحة');
       final recordId = _hash([input['sourceId'], studentId]);
@@ -1186,6 +1409,7 @@ class SchoolEngine {
           'score': row['score'],
           'maxScore': source['maxScore'],
         },
+        if (mode == 'homework') 'formScore': row['formScore'],
       };
       final snapshot = prior == null
           ? (settings['pointsRules'] as List? ?? [])
@@ -1493,6 +1717,11 @@ class SchoolEngine {
         _put('${entry.key}', id, copy);
       }
     }
+    final settings = Map<String, dynamic>.from(
+      read('settings', 'general') ?? {},
+    );
+    settings['purgedGeneration'] = legacyPurgeGeneration;
+    _put('settings', 'general', settings);
     _audit('restore', {'count': total});
     return {'count': total};
   }
@@ -1982,6 +2211,159 @@ String cairoToday([DateTime? instant]) {
     tz.getLocation('Africa/Cairo'),
   );
   return '${cairo.year.toString().padLeft(4, '0')}-${cairo.month.toString().padLeft(2, '0')}-${cairo.day.toString().padLeft(2, '0')}';
+}
+
+const legacyPurgeGeneration = '2026-12';
+
+const attendanceMonthRule =
+    'الحاضر والمتأخر يُحسبان حصة. ٥ أو ٦ حصص = نص شهر. أكثر من ٦ حصص = شهر كامل. أقل من ٥ = لم يكتمل نص الشهر.';
+
+const rankingScoreRule =
+    'ترتيب التوب ٣ من متوسط ٤ درجات: الحضور، الواجب، شكل الواجب، والامتحان.';
+
+/// Converts attendance + homework + form + exams into report grades (0–100).
+Map<String, num?> evaluationGrades({
+  required int sessionCount,
+  required int present,
+  required int late,
+  required List homework,
+  required List exams,
+}) {
+  // Present = 100, late = 70, absent/unrecorded = 0 against the month sessions.
+  final attendanceGrade = sessionCount <= 0
+      ? null
+      : ((present * 100) + (late * 70)) / sessionCount;
+
+  final scoredHomework = homework
+      .where(
+        (row) => row is Map && row['score'] != null && row['maxScore'] != null,
+      )
+      .cast<Map>()
+      .toList();
+  num? homeworkGrade;
+  if (scoredHomework.isNotEmpty) {
+    homeworkGrade =
+        scoredHomework.fold<num>(
+          0,
+          (sum, row) =>
+              sum + ((row['score'] as num) / (row['maxScore'] as num) * 100),
+        ) /
+        scoredHomework.length;
+  } else if (homework.isNotEmpty) {
+    final submitted = homework
+        .where(
+          (row) =>
+              row is Map &&
+              (row['status'] == 'submitted' || row['status'] == 'late'),
+        )
+        .length;
+    homeworkGrade = 100 * submitted / homework.length;
+  }
+
+  final formed = homework
+      .where(
+        (row) =>
+            row is Map && row['formScore'] != null && row['maxScore'] != null,
+      )
+      .cast<Map>()
+      .toList();
+  final formGrade = formed.isEmpty
+      ? null
+      : formed.fold<num>(
+              0,
+              (sum, row) =>
+                  sum +
+                  ((row['formScore'] as num) / (row['maxScore'] as num) * 100),
+            ) /
+            formed.length;
+
+  final gradedExams = exams
+      .where(
+        (row) => row is Map && row['score'] != null && row['maxScore'] != null,
+      )
+      .cast<Map>()
+      .toList();
+  final examGrade = gradedExams.isEmpty
+      ? null
+      : gradedExams.fold<num>(
+              0,
+              (sum, row) =>
+                  sum +
+                  ((row['score'] as num) / (row['maxScore'] as num) * 100),
+            ) /
+            gradedExams.length;
+
+  final parts = [
+    attendanceGrade,
+    homeworkGrade,
+    formGrade,
+    examGrade,
+  ].whereType<num>().toList();
+  final evaluationGrade = parts.isEmpty
+      ? null
+      : parts.fold<num>(0, (sum, value) => sum + value) / parts.length;
+
+  return {
+    'attendanceGrade': attendanceGrade,
+    'homeworkGrade': homeworkGrade,
+    'formGrade': formGrade,
+    'examGrade': examGrade,
+    'evaluationGrade': evaluationGrade,
+  };
+}
+
+const arabicMonthNames = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+String attendanceTier(int present, int sessionCount) {
+  if (sessionCount == 0) return 'لا حصص بعد';
+  if (present > 6) return 'شهر كامل';
+  if (present >= 5) return 'نص شهر';
+  return 'أقل من النص';
+}
+
+String shiftMonth(String month, int delta) {
+  final parts = month.split('-');
+  final next = DateTime(int.parse(parts[0]), int.parse(parts[1]) + delta, 1);
+  return '${next.year.toString().padLeft(4, '0')}-${next.month.toString().padLeft(2, '0')}';
+}
+
+String arabicMonthLabel(String? month) {
+  if (month == null || !RegExp(r'^\d{4}-\d{2}$').hasMatch(month)) {
+    return month ?? '';
+  }
+  final parts = month.split('-');
+  return '${arabicMonthNames[int.parse(parts[1]) - 1]} ${parts[0]}';
+}
+
+String arabicDayLabel(String? iso) {
+  if (iso == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(iso)) {
+    return iso ?? '';
+  }
+  final parts = iso.split('-');
+  return '${int.parse(parts[2])} ${arabicMonthNames[int.parse(parts[1]) - 1]} ${parts[0]}';
+}
+
+String monthTrendText(Map census) {
+  final trend = census['trend'];
+  final previous = arabicMonthLabel('${census['previousMonth']}');
+  final delta = (census['delta'] as num?)?.abs() ?? 0;
+  if (trend == 'زيادة') return 'الطلاب زادوا $delta عن $previous.';
+  if (trend == 'نقص') return 'الطلاب قلّوا $delta عن $previous.';
+  if (trend == 'مستقر') return 'عدد الطلاب مستقر مثل $previous.';
+  return 'هذا أول شهر يُحفظ فيه عدد الطلاب النشطين.';
 }
 
 List<String> reportMonths(String from, String to) {

@@ -77,16 +77,6 @@ class _RecordsBodyState extends State<_RecordsBody> {
       destructive: removing,
     );
     if (!ok || !mounted) return;
-    if (!removing &&
-        widget.module.collection == 'exams' &&
-        cubit.state.records.any((r) => !r.archived && r.id != record.id)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يوجد امتحان حالي. أزله أولًا قبل استعادة امتحان آخر.'),
-        ),
-      );
-      return;
-    }
     setState(() => saving = true);
     final saved = await cubit.save(record.id, {
       ...record.data,

@@ -13,20 +13,19 @@ import '../features/search/presentation/search_dialog.dart';
 
 const navigation = <({String route, String label, IconData icon})>[
   (route: '/dashboard', label: 'الرئيسية', icon: Icons.home_outlined),
+  (route: '/sessions', label: 'سجل الحصص', icon: Icons.event_note_outlined),
   (route: '/students', label: 'الطلاب', icon: Icons.people_outline),
-  (route: '/attendance', label: 'الحضور', icon: Icons.how_to_reg),
+  (route: '/month', label: 'تقرير الشهر', icon: Icons.calendar_month_outlined),
   (route: '/homework', label: 'الواجبات', icon: Icons.task_alt),
-  (route: '/grades', label: 'امتحان الدفعة', icon: Icons.grade_outlined),
-  (route: '/reports', label: 'تقرير المجموعة', icon: Icons.insights_outlined),
-  (route: '/board', label: 'الترتيب والدفع', icon: Icons.leaderboard_outlined),
+  (route: '/grades', label: 'الامتحانات', icon: Icons.grade_outlined),
   (route: '/settings', label: 'الإعدادات', icon: Icons.settings_outlined),
 ];
 
 const mobileTabs = <({String route, String label, IconData icon})>[
   (route: '/dashboard', label: 'الرئيسية', icon: Icons.home_outlined),
+  (route: '/sessions', label: 'الحصص', icon: Icons.event_note_outlined),
   (route: '/students', label: 'الطلاب', icon: Icons.people_outline),
-  (route: '/attendance', label: 'الحضور', icon: Icons.how_to_reg),
-  (route: '/homework', label: 'الواجبات', icon: Icons.task_alt),
+  (route: '/month', label: 'التقرير', icon: Icons.calendar_month_outlined),
   (route: '/settings', label: 'المزيد', icon: Icons.menu_rounded),
 ];
 
@@ -65,14 +64,23 @@ class _AppShellState extends State<AppShell> {
 
   bool selected(String route) =>
       widget.location == route ||
-      (route == '/students' && widget.location.startsWith('/students/'));
+      (route == '/students' && widget.location.startsWith('/students/')) ||
+      (route == '/sessions' && widget.location == '/attendance') ||
+      (route == '/month' &&
+          (widget.location == '/board' || widget.location == '/leaderboard'));
 
   int mobileIndex() {
-    final exact = mobileTabs.indexWhere((t) => selected(t.route));
-    if (exact >= 0) return exact;
-    if (widget.location == '/grades' ||
+    if (selected('/sessions') || widget.location == '/attendance') return 1;
+    if (selected('/students')) return 2;
+    if (selected('/month') ||
+        widget.location == '/board' ||
+        widget.location == '/leaderboard') {
+      return 3;
+    }
+    if (widget.location == '/homework' ||
+        widget.location == '/grades' ||
         widget.location == '/reports' ||
-        widget.location == '/board') {
+        widget.location == '/settings') {
       return 4;
     }
     return 0;
@@ -182,7 +190,11 @@ class _AppShellState extends State<AppShell> {
             .where((n) => n.route == widget.location)
             .firstOrNull
             ?.label ??
-        (widget.location.startsWith('/students/') ? 'ملف الطالب' : 'جينيس');
+        (widget.location.startsWith('/students/')
+            ? 'ملف الطالب'
+            : widget.location == '/attendance'
+            ? 'حضور الحصة'
+            : 'جينيس');
     return Scaffold(
       key: scaffoldKey,
       drawer: wide ? null : Drawer(child: menu(false, true)),

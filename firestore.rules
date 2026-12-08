@@ -5,7 +5,7 @@ service cloud.firestore {
    return request.auth != null && (!exists(/databases/$(database)/documents/private/maintenance) || get(/databases/$(database)/documents/private/maintenance).data.active != true) && request.auth.uid == get(/databases/$(database)/documents/private/owner).data.uid;
   }
   function schoolCollection(collection) {
-   return collection in ['academicYears','terms','groups','students','enrollments','sessions','attendanceRecords','exams','examResults','homework','homeworkSubmissions','pointTransactions','pointBalances','badges','studentBadges','rewards','rewardRedemptions','activities','notifications','settings','studentCodes','reversals'];
+   return collection in ['academicYears','terms','groups','students','enrollments','sessions','attendanceRecords','exams','examResults','homework','homeworkSubmissions','pointTransactions','pointBalances','badges','studentBadges','rewards','rewardRedemptions','activities','notifications','settings','studentCodes','reversals','monthReports'];
   }
   match /private/{document} {
    allow read, write: if false;

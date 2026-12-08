@@ -19,15 +19,22 @@ class FirestoreEngineRepository implements SchoolRepository {
   Future<void> hydrate() async {
     final data = <String, List<Map<String, dynamic>>>{};
     for (final name in SchoolEngine.backupCollections) {
-      final snapshot = await db.collection(name).get();
-      if (snapshot.docs.isEmpty) continue;
-      data[name] = [
-        for (final doc in snapshot.docs) {'id': doc.id, ...doc.data()},
-      ];
+      try {
+        final snapshot = await db.collection(name).get();
+        if (snapshot.docs.isEmpty) continue;
+        data[name] = [
+          for (final doc in snapshot.docs) {'id': doc.id, ...doc.data()},
+        ];
+      } on FirebaseException catch (e) {
+        // Skip collections blocked by older rules so the app can still open.
+        if (e.code == 'permission-denied') continue;
+        rethrow;
+      }
     }
     engine.loadState({'version': 1, 'data': data});
     _ready = true;
     final before = _index(engine.exportBackup());
+    engine.dispatch('purgeLegacyCohort', {});
     engine.prepareCohort();
     await _writeDiff(before, _index(engine.exportBackup()));
   }

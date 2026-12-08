@@ -77,14 +77,14 @@ const modules = <ModuleSpec>[
     FieldSpec('endTime', 'وقت النهاية', kind: 'time'),
     FieldSpec('description', 'وصف الدرس', required: false),
   ]),
-  ModuleSpec('exams', 'الاختبارات', 'اختبار', [
-    FieldSpec('title', 'عنوان الاختبار'),
+  ModuleSpec('exams', 'امتحانات وكويزات', 'امتحان/كويز', [
+    FieldSpec('title', 'الاسم (امتحان أو كويز)'),
     yearField,
     groupField,
     termField,
     FieldSpec('date', 'التاريخ', kind: 'date'),
     FieldSpec('maxScore', 'الدرجة النهائية', kind: 'number'),
-    FieldSpec('description', 'الوصف', required: false),
+    FieldSpec('description', 'ملاحظات', required: false),
   ]),
   ModuleSpec('homework', 'الواجبات', 'واجب', [
     FieldSpec('title', 'عنوان الواجب'),

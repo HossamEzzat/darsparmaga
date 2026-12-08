@@ -9,18 +9,19 @@ Future<void> main() async {
   try {
     await configureDependencies();
     runApp(const GenuisApp());
-  } catch (_) {
+  } catch (error) {
     runApp(
       MaterialApp(
         theme: buildTheme(),
-        home: const Directionality(
+        home: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
             body: Center(
               child: Padding(
-                padding: EdgeInsets.all(32),
+                padding: const EdgeInsets.all(32),
                 child: Text(
-                  'تعذر تهيئة التطبيق. تحقق من الإنترنت وإعدادات Firebase ثم أعد التحميل.',
+                  'تعذر تهيئة التطبيق. تحقق من الإنترنت وإعدادات Firebase ثم أعد التحميل.\n\n$error',
+                  textAlign: TextAlign.center,
                 ),
               ),
             ),

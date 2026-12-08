@@ -98,7 +98,9 @@ class StudentReportService {
         final details = [
           if (status.isNotEmpty) status,
           if (r.data['score'] != null)
-            'الدرجة: ${r.number('score')} / ${r.number('maxScore')}',
+            'درجة الواجب: ${r.number('score')} / ${r.number('maxScore')}',
+          if (r.data['formScore'] != null)
+            'شكل الواجب: ${r.number('formScore')} / ${r.number('maxScore')}',
           if (r.data['amount'] != null) 'النقاط: ${r.number('amount')}',
           if (r.data['cost'] != null) 'التكلفة: ${r.number('cost')}',
           if (r.text('notes').isNotEmpty) r.text('notes'),
@@ -124,7 +126,12 @@ class StudentReportService {
       if (students.isNotEmpty) {
         final row = students.first as Map;
         for (final entry in const {
-          'attendance': 'الحضور %',
+          'evaluationGrade': 'التقييم الإجمالي %',
+          'attendanceGrade': 'درجة الحضور %',
+          'homeworkGrade': 'درجة الواجب %',
+          'formGrade': 'درجة شكل الواجب %',
+          'examGrade': 'درجة الامتحان %',
+          'attendance': 'نسبة الحضور %',
           'absent': 'عدد الغياب',
           'late': 'عدد التأخر',
           'examAverage': 'متوسط الاختبارات %',
@@ -133,10 +140,15 @@ class StudentReportService {
           'deducted': 'النقاط المخصومة',
           'balance': 'رصيد النقاط',
         }.entries) {
+          final value = row[entry.key];
           summary.add([
             '',
             entry.value,
-            '${row[entry.key] ?? 'لا توجد بيانات'}',
+            value == null
+                ? 'لا توجد بيانات'
+                : value is num
+                ? value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)
+                : '$value',
           ]);
         }
         final ranking = (report['rankingChanges'] as List? ?? []).where(

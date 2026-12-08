@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/domain/catalog.dart';
 import '../../../core/domain/record.dart';
+import '../../../core/domain/school_engine.dart';
 import '../../../core/domain/school_repository.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/widgets/async_action.dart';
@@ -96,6 +97,15 @@ class _ProfileBody extends StatelessWidget {
   String metric(List<List<String>> summary, String label) {
     final row = summary.where((r) => r.length > 2 && r[1] == label).firstOrNull;
     return row == null ? '—' : row[2];
+  }
+
+  String _gradeText(Object? value) {
+    if (value == null || value == '—' || value == 'لا توجد بيانات') return '—';
+    if (value is num) return '${value.toStringAsFixed(0)}%';
+    final text = '$value';
+    if (text.endsWith('%')) return text;
+    final number = num.tryParse(text);
+    return number == null ? text : '${number.toStringAsFixed(0)}%';
   }
 
   @override
@@ -210,18 +220,30 @@ class _ProfileBody extends StatelessWidget {
                           ),
                       ],
                     ),
+                    if (board != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        attendanceMonthRule,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: 18),
               Text(
-                'ملخص الأداء',
+                'تقييم الطالب',
                 style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                rankingScoreRule,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
               if (state.busy)
                 const LoadingBlock(label: 'تحميل التقرير…')
-              else if (state.summary.isEmpty)
+              else if (state.summary.isEmpty && board == null)
                 const EmptyState(
                   icon: Icons.insights_outlined,
                   title: 'لا ملخص بعد',
@@ -233,38 +255,53 @@ class _ProfileBody extends StatelessWidget {
                   runSpacing: 12,
                   children: [
                     StatCard(
-                      value: metric(state.summary, 'الحضور %'),
-                      label: 'الحضور',
-                      icon: Icons.fact_check_outlined,
+                      value: _gradeText(
+                        board?['evaluationGrade'] ??
+                            metric(state.summary, 'التقييم الإجمالي %'),
+                      ),
+                      label: 'التقييم الإجمالي',
+                      icon: Icons.emoji_events_outlined,
+                      color: warning,
+                    ),
+                    StatCard(
+                      value: _gradeText(
+                        board?['attendanceGrade'] ??
+                            metric(state.summary, 'درجة الحضور %'),
+                      ),
+                      label: 'درجة الحضور',
+                      icon: Icons.how_to_reg,
                       color: success,
+                    ),
+                    StatCard(
+                      value: _gradeText(
+                        board?['homeworkGrade'] ??
+                            metric(state.summary, 'درجة الواجب %'),
+                      ),
+                      label: 'درجة الواجب',
+                      icon: Icons.task_alt,
+                    ),
+                    StatCard(
+                      value: _gradeText(
+                        board?['formGrade'] ??
+                            metric(state.summary, 'درجة شكل الواجب %'),
+                      ),
+                      label: 'درجة شكل الواجب',
+                      icon: Icons.draw_outlined,
+                      color: accentSoft,
+                    ),
+                    StatCard(
+                      value: _gradeText(
+                        board?['examAverage'] ??
+                            metric(state.summary, 'درجة الامتحان %'),
+                      ),
+                      label: 'درجة الامتحان',
+                      icon: Icons.grade_outlined,
                     ),
                     StatCard(
                       value: metric(state.summary, 'عدد الغياب'),
                       label: 'الغياب',
                       icon: Icons.cancel_outlined,
                       color: danger,
-                    ),
-                    StatCard(
-                      value: metric(state.summary, 'متوسط الاختبارات %'),
-                      label: 'متوسط الاختبارات',
-                      icon: Icons.grade_outlined,
-                    ),
-                    StatCard(
-                      value: metric(state.summary, 'تسليم الواجب %'),
-                      label: 'الواجبات',
-                      icon: Icons.task_alt,
-                      color: warning,
-                    ),
-                    StatCard(
-                      value: metric(state.summary, 'رصيد النقاط'),
-                      label: 'رصيد النقاط',
-                      icon: Icons.stars_outlined,
-                    ),
-                    StatCard(
-                      value: metric(state.summary, 'المركز بنهاية العام'),
-                      label: 'المركز',
-                      icon: Icons.leaderboard_outlined,
-                      color: warning,
                     ),
                   ],
                 ),

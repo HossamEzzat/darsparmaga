@@ -71,13 +71,18 @@ void main() {
     },
   );
   testWidgets(
-    'new cohort cancellation preserves students and final exam is reused',
+    'new cohort cancellation preserves students and multiple exams work',
     (tester) async {
       setupRepository();
       await repo.command('prepareCohort', {});
       await repo.save('students', null, {'name': 'طالب محفوظ'});
-      await repo.save('exams', 'final_exam', {
-        'title': 'امتحان نهاية الدفعة',
+      await repo.save('exams', 'quiz1', {
+        'title': 'كويز ١',
+        'date': '2026-11-01',
+        'maxScore': 10,
+      });
+      await repo.save('exams', 'midterm', {
+        'title': 'امتحان شهري',
         'date': '2026-12-01',
         'maxScore': 100,
       });
@@ -88,8 +93,24 @@ void main() {
       final router = GoRouter.of(tester.element(find.byType(AppShell)));
       router.go('/grades');
       await tester.pumpAndSettle();
-      expect(find.text('تعديل'), findsWidgets);
-      expect(find.text('إعداد الامتحان'), findsNothing);
+      expect(find.text('امتحانات وكويزات'), findsWidgets);
+      expect(find.text('جديد'), findsOneWidget);
+      expect(find.text('امتحان شهري'), findsWidgets);
+      await tester.tap(find.byKey(const Key('workflow-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إضافة امتحان/كويز'));
+      await tester.pumpAndSettle();
+      expect(find.text('الاسم (امتحان أو كويز)'), findsOneWidget);
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('workflow-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إدارة الامتحانات والكويزات'));
+      await tester.pumpAndSettle();
+      expect(find.text('كويز ١'), findsWidgets);
+      expect(find.text('امتحان شهري'), findsWidgets);
+      await tester.tap(find.widgetWithText(TextButton, 'تم'));
+      await tester.pumpAndSettle();
       router.go('/settings');
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -110,6 +131,10 @@ void main() {
       await tester.tap(find.text('الاحتفاظ بالدفعة'));
       await tester.pumpAndSettle();
       expect((await repo.list('students')).records.length, 1);
+      expect(
+        (await repo.list('exams')).records.where((r) => !r.archived).length,
+        2,
+      );
       expect(tester.takeException(), isNull);
     },
   );

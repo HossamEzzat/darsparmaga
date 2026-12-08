@@ -26,6 +26,7 @@ class CohortCubit extends Cubit<CohortState> {
     emit(CohortState(data: state.data, busy: true));
     try {
       await repo.command('prepareCohort', {});
+      await repo.command('captureMonthReport', {});
       final data = await repo.query('teacherBoard', {});
       if (!isClosed) emit(CohortState(data: data));
     } catch (e) {
@@ -130,6 +131,8 @@ class _Home extends StatelessWidget {
               0,
               active,
             );
+      final census = data?['census'] as Map?;
+      final announced = (census?['topThree'] as List? ?? const []).cast<Map>();
       final top = (data?['topThree'] as List? ?? []).cast<Map>();
       return RefreshIndicator(
         onRefresh: cubit.load,
@@ -255,7 +258,7 @@ class _Home extends StatelessWidget {
                               const SizedBox(height: 8),
                               Text(
                                 active == 0
-                                    ? 'أضف اسم الطالب فقط. سيظهر تلقائيًا في الحضور والواجبات والامتحان.'
+                                    ? 'أضف اسم الطالب فقط. سيظهر تلقائيًا في الحضور والواجبات والامتحانات.'
                                     : 'افتح قائمة الطلاب، حدّد الغائب أو المتأخر، ثم احفظ الحضور.',
                               ),
                               const SizedBox(height: 18),
@@ -288,84 +291,135 @@ class _Home extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (census != null) ...[
+                        const SizedBox(height: 16),
+                        Card(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => context.go('/month'),
+                            child: Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'تقرير ${arabicMonthLabel('${census['month']}')}',
+                                    style: const TextStyle(
+                                      color: accentSoft,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '${census['activeStudents']} طالب نشط • ${census['trend']}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(monthTrendText(census)),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    census['lateRecorded'] == true
+                                        ? 'رصد يوم ١ ${arabicDayLabel('${census['capturedOn']}')} • سُجّل ${arabicDayLabel('${census['recordedOn']}')}'
+                                        : 'محفوظ من يوم ١ ${arabicDayLabel('${census['capturedOn']}')}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 24),
                       Text(
-                        'متابعة سريعة',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 12),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.maxWidth >= 700
-                              ? (constraints.maxWidth - 24) / 3
-                              : constraints.maxWidth;
-                          return Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              SizedBox(
-                                width: width,
-                                child: SectionCard(
-                                  icon: Icons.people_outline,
-                                  title: 'الطلاب',
-                                  subtitle: 'الأسماء وملف كل طالب',
-                                  onTap: () => context.go('/students'),
-                                ),
-                              ),
-                              SizedBox(
-                                width: width,
-                                child: SectionCard(
-                                  icon: Icons.task_alt,
-                                  title: 'الواجبات',
-                                  subtitle: 'من سلّم؟ ومن يحتاج متابعة؟',
-                                  onTap: () => context.go('/homework'),
-                                ),
-                              ),
-                              SizedBox(
-                                width: width,
-                                child: SectionCard(
-                                  icon: Icons.assignment_outlined,
-                                  title: 'امتحان نهاية الدفعة',
-                                  subtitle: 'الموعد والدرجات في مكان واحد',
-                                  onTap: () => context.go('/grades'),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'المزيد',
+                        'الأساسي',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 12),
                       SectionCard(
-                        icon: Icons.insights_outlined,
-                        title: 'تقرير المجموعة',
-                        subtitle: 'الحضور والدرجات خلال الفترة',
-                        onTap: () => context.go('/reports'),
+                        icon: Icons.event_note_outlined,
+                        title: 'سجل الحصص',
+                        subtitle: 'أنشئ حصة أو ارجع لحضور أي يوم',
+                        onTap: () => context.go('/sessions'),
                       ),
                       const SizedBox(height: 10),
                       SectionCard(
-                        icon: Icons.leaderboard_outlined,
-                        title: 'الترتيب والدفع',
-                        subtitle: 'استحقاق الشهر وأفضل الطلاب',
-                        onTap: () => context.go('/board'),
+                        icon: Icons.calendar_month_outlined,
+                        title: 'تقرير أول الشهر',
+                        subtitle: 'الطلاب النشطون، الزيادة أو النقص، والتوب ٣',
+                        onTap: () => context.go('/month'),
                       ),
-                      if (top.any((row) => (row['score'] as num? ?? 0) > 0)) ...[
+                      const SizedBox(height: 10),
+                      SectionCard(
+                        icon: Icons.people_outline,
+                        title: 'الطلاب',
+                        subtitle: 'الأسماء وملف كل طالب',
+                        onTap: () => context.go('/students'),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'واجبات وامتحانات',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 10),
+                      SectionCard(
+                        icon: Icons.task_alt,
+                        title: 'الواجبات',
+                        subtitle: 'من سلّم ومن لم يسلّم',
+                        onTap: () => context.go('/homework'),
+                      ),
+                      const SizedBox(height: 10),
+                      SectionCard(
+                        icon: Icons.grade_outlined,
+                        title: 'الامتحانات',
+                        subtitle: 'كويز أو امتحان ودرجاته',
+                        onTap: () => context.go('/grades'),
+                      ),
+                      if (announced.isNotEmpty) ...[
                         const SizedBox(height: 20),
                         Text(
-                          'أفضل ٣ هذا الشهر',
+                          'توب ٣ بداية الشهر',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
+                        const SizedBox(height: 6),
+                        Text(
+                          rankingScoreRule,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                         const SizedBox(height: 8),
-                        for (final row in top)
+                        for (final row in announced)
                           RankTile(
-                            rank: row['rank'] as int? ?? 0,
+                            rank: (row['rank'] as num?)?.toInt() ?? 0,
                             name: '${row['name']}',
-                            subtitle:
-                                'حضور ${row['present']}/${row['sessionCount']}',
+                            subtitle: _homeRankSubtitle(row),
+                            highlight: row['rank'] == 1,
+                            onTap: () =>
+                                context.go('/students/${row['studentId']}'),
+                          ),
+                      ] else if (top.any(
+                        (row) => (row['score'] as num? ?? 0) > 0,
+                      )) ...[
+                        const SizedBox(height: 20),
+                        Text(
+                          'توب ٣ هذا الشهر حتى الآن',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          rankingScoreRule,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                        for (final row in top.where(
+                          (row) => (row['score'] as num? ?? 0) > 0,
+                        ))
+                          RankTile(
+                            rank: (row['rank'] as num?)?.toInt() ?? 0,
+                            name: '${row['name']}',
+                            subtitle: _homeRankSubtitle(row),
                             highlight: row['rank'] == 1,
                             onTap: () =>
                                 context.go('/students/${row['studentId']}'),
@@ -381,6 +435,12 @@ class _Home extends StatelessWidget {
       );
     },
   );
+}
+
+String _homeRankSubtitle(Map row) {
+  final score = row['evaluationGrade'] ?? row['score'];
+  final scoreText = score is num ? ' • تقييم ${score.toStringAsFixed(0)}%' : '';
+  return 'حضر ${row['present']} من ${row['sessionCount']} • ${row['payment']}$scoreText';
 }
 
 class _TodayMetric extends StatelessWidget {

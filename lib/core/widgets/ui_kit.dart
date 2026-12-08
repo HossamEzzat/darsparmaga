@@ -336,7 +336,8 @@ class PaymentBadge extends StatelessWidget {
 
   Color get color {
     if (label.contains('كامل')) return success;
-    if (label.contains('نص')) return warning;
+    if (label == 'نص شهر') return warning;
+    if (label.contains('أقل')) return danger;
     return Colors.white54;
   }
 
@@ -396,9 +397,12 @@ class StatusChoiceChips extends StatelessWidget {
                   label: Text(entry.value),
                   selectedColor: tone(entry.key).withValues(alpha: 0.24),
                   labelStyle: TextStyle(
-                    color: value == entry.key ? tone(entry.key) : Colors.white70,
-                    fontWeight:
-                        value == entry.key ? FontWeight.w700 : FontWeight.w500,
+                    color: value == entry.key
+                        ? tone(entry.key)
+                        : Colors.white70,
+                    fontWeight: value == entry.key
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
                   onSelected: (_) => onChanged(entry.key),
                 ),
@@ -420,8 +424,9 @@ class StatusChoiceChips extends StatelessWidget {
             checkmarkColor: tone(entry.key),
             labelStyle: TextStyle(
               color: value == entry.key ? tone(entry.key) : Colors.white70,
-              fontWeight:
-                  value == entry.key ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: value == entry.key
+                  ? FontWeight.w700
+                  : FontWeight.w500,
             ),
             onSelected: (_) => onChanged(entry.key),
           ),

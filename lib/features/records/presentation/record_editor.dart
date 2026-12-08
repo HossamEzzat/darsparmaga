@@ -26,10 +26,14 @@ class _RecordEditorState extends State<RecordEditor> {
       'enrollmentDate',
       'phone',
       'guardianPhone',
-      if (widget.module.collection == 'exams') 'title',
       // إضافة طالب = الاسم فقط؛ الملاحظات عند التعديل فقط
       if (widget.module.collection == 'students' && widget.record == null)
         'notes',
+      if (widget.module.collection == 'sessions') ...[
+        'startTime',
+        'endTime',
+        'description',
+      ],
     };
     return widget.module.fields.where((f) => !hidden.contains(f.key));
   }
@@ -43,10 +47,11 @@ class _RecordEditorState extends State<RecordEditor> {
       'dueDate': now.toIso8601String().substring(0, 10),
       'startTime': '09:00',
       'endTime': '10:00',
-      if (widget.module.collection == 'exams') 'title': 'امتحان نهاية الدفعة',
       if (widget.module.collection == 'sessions')
         'title': 'حصة ${now.toIso8601String().substring(0, 10)}',
-      if (widget.module.collection == 'homework') 'maxScore': 10,
+      if (widget.module.collection == 'homework' ||
+          widget.module.collection == 'exams')
+        'maxScore': 10,
       ...?widget.record?.data,
     };
     controllers = {
@@ -139,6 +144,14 @@ class _RecordEditorState extends State<RecordEditor> {
                       style: TextStyle(color: Colors.white70),
                     ),
                   ),
+                if (widget.module.collection == 'sessions')
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: Text(
+                      'الاسم والتاريخ يكفيان. وقت الحصة يُحفظ تلقائيًا.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ),
                 for (final field in fields)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
@@ -168,6 +181,10 @@ class _RecordEditorState extends State<RecordEditor> {
                               labelText: field.label,
                               hintText: addingStudent && field.key == 'name'
                                   ? 'مثال: أحمد محمد'
+                                  : widget.module.collection == 'exams' &&
+                                        field.key == 'title' &&
+                                        widget.record == null
+                                  ? 'مثال: كويز ١ أو امتحان شهري'
                                   : null,
                               suffixIcon: field.kind == 'date'
                                   ? const Icon(Icons.calendar_today_outlined)
